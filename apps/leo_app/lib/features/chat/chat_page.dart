@@ -372,12 +372,19 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     _activeTurnMessages = requestMessages;
     _toolCallsThisTurn = 0;
-    if (await _tryStartAgentTask(
-      requestId,
-      text,
-      requestMessages,
-      applicableSkills: applicableSkills,
-    )) {
+    // Keep ordinary chat on the injected/native text runtime. The Rust agent
+    // router is only needed for requests that explicitly ask Leo to perform
+    // an OS/file/app action; invoking it for every message adds native bridge
+    // startup latency and can stall otherwise valid chat requests.
+    final shouldUseAgentTask =
+        _requiresToolAction(text) || _hasExplicitAgentToolIntent(text);
+    if (shouldUseAgentTask &&
+        await _tryStartAgentTask(
+          requestId,
+          text,
+          requestMessages,
+          applicableSkills: applicableSkills,
+        )) {
       return;
     }
     final skillContext = _skillContextBuilder.build(applicableSkills);
@@ -1625,18 +1632,22 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
   Future<void> _refreshRuntimeContextLimits() async {
     var contextTokens = ModelResourcePolicy.defaultContextTargetTokens;
-    try {
-      await RustBridgeInitializer.ensureInitialized();
-      final diagnostics = await rust_api.runtimeDiagnostics();
-      final actual = diagnostics.contextTokens;
-      if (diagnostics.modelLoaded &&
-          actual != null &&
-          actual >= ModelResourcePolicy.minimumContextTokens &&
-          actual <= ModelResourcePolicy.maximumContextTokens) {
-        contextTokens = actual;
+    // An injected runtime owns its own execution/context policy. Do not try to
+    // initialize the native Rust bridge just to query diagnostics for it.
+    if (widget.runtimeClient == null) {
+      try {
+        await RustBridgeInitializer.ensureInitialized();
+        final diagnostics = await rust_api.runtimeDiagnostics();
+        final actual = diagnostics.contextTokens;
+        if (diagnostics.modelLoaded &&
+            actual != null &&
+            actual >= ModelResourcePolicy.minimumContextTokens &&
+            actual <= ModelResourcePolicy.maximumContextTokens) {
+          contextTokens = actual;
+        }
+      } catch (_) {
+        // Keep a conservative planning default. Native tokenization remains final.
       }
-    } catch (_) {
-      // Keep a conservative planning default. Native tokenization remains final.
     }
     _activeContextTokens = contextTokens;
     _activeMaxNewTokens = (contextTokens ~/ 4).clamp(128, 1024).toInt();

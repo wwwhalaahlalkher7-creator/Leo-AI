@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'capability_repository.dart';
 import '../tools/workspace_write_policy.dart';
@@ -46,10 +47,21 @@ class CapabilityHubService {
   final LeoPlatformCapabilities _platform;
 
   Future<String> get platformName async {
-    final nativePlatform = await _platform.getPlatform();
-    if (nativePlatform != 'unknown') return nativePlatform;
+    // Widget tests and unsupported hosts may not register the native channel.
+    // Fall back to Dart's platform information instead of failing chat setup.
+    try {
+      final nativePlatform = await _platform.getPlatform();
+      if (nativePlatform != 'unknown') return nativePlatform;
+    } on MissingPluginException {
+      // Use the platform fallback below.
+    } on PlatformException {
+      // A native discovery failure must not block ordinary chat requests.
+    }
     if (Platform.isAndroid) return 'android';
     if (Platform.isWindows) return 'windows';
+    if (Platform.isIOS) return 'ios';
+    if (Platform.isMacOS) return 'macos';
+    if (Platform.isLinux) return 'linux';
     return 'unsupported';
   }
 

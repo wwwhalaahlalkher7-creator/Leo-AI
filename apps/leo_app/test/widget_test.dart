@@ -30,7 +30,10 @@ void main() {
     await tester.pumpWidget(const LeoApp());
     await _pumpUi(tester);
 
-    await tester.tap(find.text('الرياضيات'));
+    final mathematicsSuggestion = find.text('الرياضيات');
+    await tester.ensureVisible(mathematicsSuggestion);
+    await tester.pump();
+    await tester.tap(mathematicsSuggestion);
     await tester.pump();
 
     final input = tester.widget<TextField>(find.byType(TextField));
