@@ -20,7 +20,38 @@ for required_file in \
   fi
 done
 if [[ "${SCAFFOLD_READY}" != "1" ]]; then
+  # `flutter create` may replace pubspec.lock while adding a missing platform.
+  # Preserve the committed dependency resolution across scaffold generation.
+  LOCKFILE_BACKUP=""
+  LOCKFILE_WAS_PRESENT=0
+  if [[ -f "pubspec.lock" ]]; then
+    LOCKFILE_WAS_PRESENT=1
+    LOCKFILE_BACKUP="$(mktemp)"
+    cp -- "pubspec.lock" "${LOCKFILE_BACKUP}"
+  fi
+
+  restore_pubspec_lock() {
+    local status=$?
+    trap - EXIT
+    if [[ "${LOCKFILE_WAS_PRESENT}" == "1" ]]; then
+      cp -- "${LOCKFILE_BACKUP}" "pubspec.lock"
+      if ! cmp -s -- "${LOCKFILE_BACKUP}" "pubspec.lock"; then
+        echo "ERROR: Failed to restore the committed pubspec.lock after Android scaffold generation." >&2
+        status=1
+      fi
+    else
+      # Do not let a generated placeholder lock masquerade as a resolved lockfile.
+      rm -f -- "pubspec.lock"
+    fi
+    if [[ -n "${LOCKFILE_BACKUP}" ]]; then
+      rm -f -- "${LOCKFILE_BACKUP}"
+    fi
+    return "${status}"
+  }
+
+  trap restore_pubspec_lock EXIT
   flutter create --platforms=android --org ai.leo --project-name leo_app --no-pub .
+  restore_pubspec_lock
 fi
 python3 - <<'PY_ANDROID'
 from pathlib import Path

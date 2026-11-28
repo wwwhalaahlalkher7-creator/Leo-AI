@@ -169,6 +169,14 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("-P 16 -v 4", app_builder)
         self.assertIn("libsherpa-onnx", (ROOT / "scripts/tests/test_android_qualification_contract.py").read_text(encoding="utf-8"))
 
+    def test_android_scaffold_generation_preserves_the_committed_pub_lockfile(self):
+        runner = (ROOT / "scripts/prepare_android_runner.sh").read_text(encoding="utf-8")
+        self.assertIn('LOCKFILE_BACKUP="$(mktemp)"', runner)
+        self.assertIn('cp -- "pubspec.lock" "${LOCKFILE_BACKUP}"', runner)
+        self.assertIn("trap restore_pubspec_lock EXIT", runner)
+        self.assertIn('cmp -s -- "${LOCKFILE_BACKUP}" "pubspec.lock"', runner)
+        self.assertIn('rm -f -- "pubspec.lock"', runner)
+
     def test_android_qualification_job_requires_reproducible_committed_locks(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         android_job = workflow.split("  android-app:", 1)[1].split("  windows-app:", 1)[0]

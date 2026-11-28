@@ -9,12 +9,39 @@ if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
 }
 
 if (-not (Test-Path $RunnerCMake)) {
+    # `flutter create` can rewrite pubspec.lock while adding the Windows runner.
+    # Keep the checked-in dependency graph byte-for-byte reproducible.
+    $LockFile = Join-Path $AppDir 'pubspec.lock'
+    $LockFileExisted = Test-Path -LiteralPath $LockFile -PathType Leaf
+    $LockBackup = $null
+    if ($LockFileExisted) {
+        $LockBackup = [System.IO.Path]::GetTempFileName()
+        Copy-Item -LiteralPath $LockFile -Destination $LockBackup -Force
+    }
+
     Push-Location $AppDir
     try {
         flutter create --platforms=windows --org ai.leo --project-name leo_app --no-pub .
         if ($LASTEXITCODE -ne 0) { throw 'Flutter failed to generate the Windows runner.' }
     } finally {
         Pop-Location
+        try {
+            if ($LockFileExisted) {
+                Copy-Item -LiteralPath $LockBackup -Destination $LockFile -Force
+                $BackupHash = (Get-FileHash -LiteralPath $LockBackup -Algorithm SHA256).Hash
+                $RestoredHash = (Get-FileHash -LiteralPath $LockFile -Algorithm SHA256).Hash
+                if ($BackupHash -ne $RestoredHash) {
+                    throw 'The committed pubspec.lock could not be restored after Windows scaffold generation.'
+                }
+            } else {
+                # A scaffold-generated placeholder must not be treated as a resolved lockfile.
+                Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
+            }
+        } finally {
+            if ($null -ne $LockBackup -and (Test-Path -LiteralPath $LockBackup)) {
+                Remove-Item -LiteralPath $LockBackup -Force
+            }
+        }
     }
 }
 

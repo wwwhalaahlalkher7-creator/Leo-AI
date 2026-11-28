@@ -166,6 +166,14 @@ class OfflineVoiceContractTests(unittest.TestCase):
         self.assertIn("cmake_policy(SET CMP0091 NEW)", script)
         self.assertIn("./scripts/prepare_windows_runner.ps1", workflow)
 
+    def test_windows_scaffold_generation_preserves_the_committed_pub_lockfile(self):
+        script = source("scripts/prepare_windows_runner.ps1")
+        self.assertIn("$LockFile = Join-Path $AppDir 'pubspec.lock'", script)
+        self.assertIn("Copy-Item -LiteralPath $LockFile -Destination $LockBackup -Force", script)
+        self.assertIn("Get-FileHash -LiteralPath $LockBackup -Algorithm SHA256", script)
+        self.assertIn("The committed pubspec.lock could not be restored", script)
+        self.assertIn("Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue", script)
+
     def test_voice_docs_and_runtime_license_notice_exist(self):
         self.assertTrue((ROOT / "docs/architecture/OFFLINE_VOICE_ENGINE.md").exists())
         self.assertTrue((ROOT / "docs/decisions/ADR-0018-offline-voice-engine.md").exists())
