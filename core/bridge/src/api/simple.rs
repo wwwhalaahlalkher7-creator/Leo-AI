@@ -1277,7 +1277,7 @@ fn run_agent_plan(
                     {
                         return;
                     }
-                    if !emit_agent_task_event(
+                    let _ = emit_agent_task_event(
                         sink,
                         agent_task_event(
                             "agent_tool_proposal",
@@ -1288,9 +1288,7 @@ fn run_agent_plan(
                             &proposal.raw_call,
                             None,
                         ),
-                    ) {
-                        return;
-                    }
+                    );
                 }
                 Ok(Some(_)) => {
                     let _ = emit_agent_task_event(
@@ -1722,6 +1720,7 @@ fn planned_step_dto(step: TaskStep) -> PlannedTaskStepDto {
 
 /// Creates a local, pending memory proposal. It is excluded from retrieval
 /// until the user explicitly approves it.
+#[allow(clippy::too_many_arguments)]
 pub fn memory_propose(
     database_path: String,
     encryption_key: Vec<u8>,
@@ -1742,6 +1741,7 @@ pub fn memory_propose(
 }
 
 /// Persists a memory explicitly approved by the user-facing UI.
+#[allow(clippy::too_many_arguments)]
 pub fn memory_save_approved(
     database_path: String,
     encryption_key: Vec<u8>,
