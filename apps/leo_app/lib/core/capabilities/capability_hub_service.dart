@@ -47,21 +47,26 @@ class CapabilityHubService {
   final LeoPlatformCapabilities _platform;
 
   Future<String> get platformName async {
-    // Widget tests and unsupported hosts may not register the native channel.
-    // Fall back to Dart's platform information instead of failing chat setup.
-    try {
-      final nativePlatform = await _platform.getPlatform();
-      if (nativePlatform != 'unknown') return nativePlatform;
-    } on MissingPluginException {
-      // Use the platform fallback below.
-    } on PlatformException {
-      // A native discovery failure must not block ordinary chat requests.
-    }
+    // Dart's platform flags are available synchronously on every supported
+    // native target. Resolve them first so ordinary chat setup never waits on
+    // a Pigeon/MethodChannel round-trip just to build the tool-policy prompt.
+    // The native query remains a fallback for hosts Dart does not recognize.
     if (Platform.isAndroid) return 'android';
     if (Platform.isWindows) return 'windows';
     if (Platform.isIOS) return 'ios';
     if (Platform.isMacOS) return 'macos';
     if (Platform.isLinux) return 'linux';
+
+    try {
+      final nativePlatform = await _platform.getPlatform();
+      if (nativePlatform != 'unknown' && nativePlatform.isNotEmpty) {
+        return nativePlatform;
+      }
+    } on MissingPluginException {
+      // Unsupported hosts may not register the native channel.
+    } on PlatformException {
+      // Native discovery is optional; ordinary chat must remain available.
+    }
     return 'unsupported';
   }
 
