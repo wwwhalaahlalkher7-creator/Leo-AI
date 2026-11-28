@@ -14,7 +14,7 @@ void main() {
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: SkillLibraryPage(
-            repository: _EmptySkillRepository(),
+            repository: const _EmptySkillRepository(),
             runRepository: SkillRunRepository(
               secureStore: _EmptySkillRunSecureStore(),
             ),
