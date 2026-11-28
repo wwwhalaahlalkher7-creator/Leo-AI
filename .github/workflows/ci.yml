@@ -73,18 +73,21 @@ jobs:
       - name: Format Dart sources
         working-directory: apps/leo_app
         run: dart format .
-      - name: Commit Dart formatting on main
+      - name: Format Rust sources on main
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: cargo fmt --all
+      - name: Commit Dart and Rust formatting on main
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u -- ':(glob)apps/leo_app/**/*.dart'
+          git add -u -- ':(glob)apps/leo_app/**/*.dart' ':(glob)core/**/*.rs'
           if ! git diff --cached --quiet; then
-            git commit -m "style: auto-format Dart sources"
+            git commit -m "style: auto-format Dart and Rust sources"
             git push origin HEAD:main
           else
-            echo "Dart sources are already formatted."
+            echo "Dart and Rust sources are already formatted."
           fi
       - name: Dart format check
         working-directory: apps/leo_app

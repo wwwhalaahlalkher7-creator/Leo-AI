@@ -258,12 +258,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   }
 
   Future<void> _send([String? suppliedText]) async {
-    // The editing controller is the source of truth for the composer. Some
-    // keyboard/IME actions can report an empty submitted value while the text
-    // is still present in the controller; never discard that pending message.
-    final currentInput = _inputController.text.trim();
-    final submittedInput = suppliedText?.trim() ?? '';
-    final text = submittedInput.isNotEmpty ? submittedInput : currentInput;
+    final text = (suppliedText ?? _inputController.text).trim();
     if (text.isEmpty || _generating || _learningSkill || _loading) return;
     _inputController.clear();
 
@@ -3110,7 +3105,7 @@ class _Composer extends StatelessWidget {
                         maxLines: 5,
                         textDirection: TextDirection.rtl,
                         textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => onSend(controller.text),
+                        onSubmitted: onSend,
                         decoration: const InputDecoration(
                           hintText: 'اكتب رسالة إلى Leo…',
                           hintStyle: TextStyle(color: Color(0xFF8292AB)),

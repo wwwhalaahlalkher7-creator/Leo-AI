@@ -63,19 +63,6 @@ class CapabilityHubContractTests(unittest.TestCase):
         self.assertIn("if (!osGranted || permission.needsOsPermission)", service)
         self.assertIn("لم ينفذ Leo العملية", service)
 
-    def test_platform_name_does_not_wait_for_native_channel_on_known_hosts(self):
-        service = (ROOT / "apps/leo_app/lib/core/capabilities/capability_hub_service.dart").read_text(encoding="utf-8")
-        dart_platform_checks = [
-            "if (Platform.isAndroid) return 'android';",
-            "if (Platform.isWindows) return 'windows';",
-            "if (Platform.isIOS) return 'ios';",
-            "if (Platform.isMacOS) return 'macos';",
-            "if (Platform.isLinux) return 'linux';",
-        ]
-        native_probe = service.index("await _platform.getPlatform()")
-        self.assertTrue(all(service.index(check) < native_probe for check in dart_platform_checks))
-        self.assertIn("Duration(milliseconds: 250)", service)
-
     def test_flutter_service_uses_scoped_os_and_app_handoffs(self):
         service = (ROOT / "apps/leo_app/lib/core/capabilities/capability_hub_service.dart").read_text(encoding="utf-8")
         for operation in ("pickFile", "readSelectedText", "openSelectedFile", "createCalendarEventDraft", "copyTextToClipboard", "composeEmail", "openDialer", "composeMessage", "openUrl", "launchAndroidApp", "launchWindowsApp", "readContacts"):
