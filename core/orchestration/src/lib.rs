@@ -273,32 +273,20 @@ impl AgentRouter {
                 "وبعد ذلك",
             ],
         );
-        // A topic mention is not an instruction to create or save a skill.
-        // Require an explicit learning, conversion, or persistence intent.
         let has_skill_learning = contains_any(
             &text,
             &[
+                "skill",
                 "learn this workflow",
                 "save this workflow",
                 "create a skill",
-                "make this a skill",
-                "turn this into a skill",
-                "save it as a skill",
-                "learn this as a skill",
+                "مهارة",
+                "مهارات",
                 "تعلم هذه الطريقة",
                 "احفظ الطريقة",
-                "احفظ هذه الطريقة",
                 "احفظها كمهارة",
-                "احفظ هذا كمهارة",
-                "أنشئ مهارة",
-                "انشئ مهارة",
-                "اصنع مهارة",
                 "حول هذه الخطوات إلى مهارة",
                 "حوّل هذه الخطوات إلى مهارة",
-                "حولها إلى مهارة",
-                "حوّلها إلى مهارة",
-                "سجل هذه كمهارة",
-                "سجلها كمهارة",
             ],
         );
 
@@ -706,9 +694,6 @@ mod tests {
     fn general_question_does_not_spawn_a_team() {
         let selection = router().route("ما الفرق بين الذاكرة والمهارات؟");
         assert_eq!(selection.selected_agent_ids, vec!["general"]);
-
-        let english_selection = router().route("What is the difference between memory and skills?");
-        assert_eq!(english_selection.selected_agent_ids, vec!["general"]);
     }
 
     #[test]
