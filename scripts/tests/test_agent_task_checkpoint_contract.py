@@ -20,8 +20,9 @@ class AgentTaskCheckpointContractTests(unittest.TestCase):
         block = self.bridge.split("// Persist the plan before the first model invocation", 1)[1]
         self.assertLess(block.index("on_event(ExecutionEvent::ProgressCheckpoint"), block.index("coordinator.execute_with_initial_results"))
         self.assertIn("results: initial_results.clone()", block)
-        self.assertIn("ProgressCheckpoint { results: Vec<AgentStepResult> }", self.coordinator)
-        self.assertIn("ProgressCheckpoint { results: checkpoint_results }", self.coordinator)
+        compact_coordinator = "".join(self.coordinator.split())
+        self.assertIn("ProgressCheckpoint{results:Vec<AgentStepResult>,}", compact_coordinator)
+        self.assertIn("ProgressCheckpoint{results:checkpoint_results,}", compact_coordinator)
 
     def test_checkpoint_is_bounded_strictly_validated_and_restored(self):
         self.assertIn("MAX_AGENT_CHECKPOINT_BYTES: usize = 256 * 1024", self.bridge)

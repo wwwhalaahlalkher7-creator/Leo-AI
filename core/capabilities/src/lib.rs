@@ -85,7 +85,9 @@ pub struct CapabilityDefinition {
 
 impl CapabilityDefinition {
     pub fn supports_platform(&self, platform: &str) -> bool {
-        self.platforms.contains(&platform)
+        self.platforms
+            .iter()
+            .any(|candidate| *candidate == platform)
     }
 }
 
@@ -677,9 +679,7 @@ fn validate_timestamp(value: &str) -> Result<(), CapabilityStoreError> {
     Ok(())
 }
 
-type TimestampSortKey = (u32, u32, u32, u32, u32, u32, u32);
-
-fn timestamp_key(value: &str) -> Result<TimestampSortKey, CapabilityStoreError> {
+fn timestamp_key(value: &str) -> Result<(u32, u32, u32, u32, u32, u32, u32), CapabilityStoreError> {
     validate_timestamp(value)?;
     let number =
         |start: usize, end: usize| -> u32 { value[start..end].parse::<u32>().unwrap_or_default() };
