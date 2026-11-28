@@ -14,6 +14,8 @@ const MAX_ID_LENGTH: usize = 96;
 const MAX_SCOPE_LENGTH: usize = 512;
 const MAX_TIMESTAMP_LENGTH: usize = 40;
 
+type TimestampKey = (u32, u32, u32, u32, u32, u32, u32);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PermissionGateDecision {
     RequestFirstUse,
@@ -85,9 +87,7 @@ pub struct CapabilityDefinition {
 
 impl CapabilityDefinition {
     pub fn supports_platform(&self, platform: &str) -> bool {
-        self.platforms
-            .iter()
-            .any(|candidate| *candidate == platform)
+        self.platforms.contains(&platform)
     }
 }
 
@@ -679,7 +679,7 @@ fn validate_timestamp(value: &str) -> Result<(), CapabilityStoreError> {
     Ok(())
 }
 
-fn timestamp_key(value: &str) -> Result<(u32, u32, u32, u32, u32, u32, u32), CapabilityStoreError> {
+fn timestamp_key(value: &str) -> Result<TimestampKey, CapabilityStoreError> {
     validate_timestamp(value)?;
     let number =
         |start: usize, end: usize| -> u32 { value[start..end].parse::<u32>().unwrap_or_default() };

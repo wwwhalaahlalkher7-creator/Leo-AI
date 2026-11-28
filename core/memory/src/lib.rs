@@ -33,6 +33,8 @@ const MAX_TAG_CHARACTERS: usize = 64;
 const MAX_CANDIDATES: usize = 1_000;
 const MAX_SEARCH_RESULTS: usize = 20;
 
+type EncodedRecordFields = (String, String, Option<String>, String, String, i64);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryEntry {
     pub record: MemoryRecord,
@@ -704,7 +706,7 @@ impl MemoryStore {
         record: &MemoryRecord,
         normalized_content: &str,
         tags_json: &str,
-    ) -> Result<(String, String, Option<String>, String, String, i64), MemoryStoreError> {
+    ) -> Result<EncodedRecordFields, MemoryStoreError> {
         if let Some(key) = self.encryption_key {
             Ok((
                 encrypt_record_field(&record.content, &key, &record.id, "content")?,
