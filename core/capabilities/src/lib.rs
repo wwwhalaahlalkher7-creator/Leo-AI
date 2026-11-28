@@ -41,7 +41,10 @@ impl fmt::Display for CapabilityStoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::RelativeDatabasePath => {
-                write!(f, "permission database path must be absolute and app-private")
+                write!(
+                    f,
+                    "permission database path must be absolute and app-private"
+                )
             }
             Self::InvalidId => write!(f, "capability or grant identifier is invalid"),
             Self::InvalidScope => write!(f, "permission scope is invalid"),
@@ -641,9 +644,8 @@ fn validate_timestamp(value: &str) -> Result<(), CapabilityStoreError> {
         }
     }
 
-    let number = |start: usize, end: usize| -> u32 {
-        value[start..end].parse::<u32>().unwrap_or(u32::MAX)
-    };
+    let number =
+        |start: usize, end: usize| -> u32 { value[start..end].parse::<u32>().unwrap_or(u32::MAX) };
     let year = number(0, 4);
     let month = number(5, 7);
     let day = number(8, 10);
@@ -658,13 +660,7 @@ fn validate_timestamp(value: &str) -> Result<(), CapabilityStoreError> {
         2 => 28,
         _ => 0,
     };
-    if year == 0
-        || day == 0
-        || day > days_in_month
-        || hour > 23
-        || minute > 59
-        || second > 60
-    {
+    if year == 0 || day == 0 || day > days_in_month || hour > 23 || minute > 59 || second > 60 {
         return Err(CapabilityStoreError::InvalidTimestamp);
     }
 
@@ -685,9 +681,8 @@ fn validate_timestamp(value: &str) -> Result<(), CapabilityStoreError> {
 
 fn timestamp_key(value: &str) -> Result<(u32, u32, u32, u32, u32, u32, u32), CapabilityStoreError> {
     validate_timestamp(value)?;
-    let number = |start: usize, end: usize| -> u32 {
-        value[start..end].parse::<u32>().unwrap_or_default()
-    };
+    let number =
+        |start: usize, end: usize| -> u32 { value[start..end].parse::<u32>().unwrap_or_default() };
     let mut fractional = if value.len() > 20 {
         value[20..value.len() - 1].to_owned()
     } else {
@@ -713,7 +708,11 @@ fn timestamp_key(value: &str) -> Result<(u32, u32, u32, u32, u32, u32, u32), Cap
 }
 
 fn bool_to_i64(value: bool) -> i64 {
-    if value { 1 } else { 0 }
+    if value {
+        1
+    } else {
+        0
+    }
 }
 
 fn storage_error(error: impl fmt::Display) -> CapabilityStoreError {
@@ -756,12 +755,24 @@ mod tests {
     fn a_user_can_explicitly_regrant_after_a_previous_denial() {
         let denied = grant("selected-folder", false);
         assert_eq!(
-            check_permission(Some(&denied), "selected-folder", true, "2026-11-16T00:00:00Z").unwrap(),
+            check_permission(
+                Some(&denied),
+                "selected-folder",
+                true,
+                "2026-11-16T00:00:00Z"
+            )
+            .unwrap(),
             PermissionGateDecision::PreviouslyDenied
         );
         let regranted = grant("selected-folder", true);
         assert_eq!(
-            check_permission(Some(&regranted), "selected-folder", true, "2026-11-16T00:00:00Z").unwrap(),
+            check_permission(
+                Some(&regranted),
+                "selected-folder",
+                true,
+                "2026-11-16T00:00:00Z"
+            )
+            .unwrap(),
             PermissionGateDecision::Allowed
         );
     }
@@ -855,8 +866,16 @@ mod tests {
     #[test]
     fn high_risk_and_external_side_effects_need_action_confirmation() {
         assert!(action_requires_confirmation(RiskLevel::Low, false, true));
-        assert!(action_requires_confirmation(RiskLevel::Moderate, true, false));
-        assert!(action_requires_confirmation(RiskLevel::Critical, false, false));
+        assert!(action_requires_confirmation(
+            RiskLevel::Moderate,
+            true,
+            false
+        ));
+        assert!(action_requires_confirmation(
+            RiskLevel::Critical,
+            false,
+            false
+        ));
         assert!(!action_requires_confirmation(RiskLevel::Low, false, false));
     }
 
@@ -935,12 +954,7 @@ mod tests {
             );
             assert_eq!(
                 store
-                    .check(
-                        "files.read",
-                        "folder:/other",
-                        true,
-                        "2026-11-15T00:01:00Z"
-                    )
+                    .check("files.read", "folder:/other", true, "2026-11-15T00:01:00Z")
                     .unwrap(),
                 PermissionGateDecision::ScopeUpgradeRequired
             );
@@ -966,11 +980,7 @@ mod tests {
                 PermissionGateDecision::PreviouslyDenied
             );
             assert!(store
-                .revoke(
-                    "files.read",
-                    "folder:/selected",
-                    "2026-11-15T00:04:00Z"
-                )
+                .revoke("files.read", "folder:/selected", "2026-11-15T00:04:00Z")
                 .unwrap());
             assert_eq!(
                 store

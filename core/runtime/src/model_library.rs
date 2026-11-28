@@ -214,12 +214,14 @@ impl ModelLibrary {
     /// deletion. The file is removed only after the manifest commit succeeds.
     pub fn remove_model(&self, model_id: &str) -> Result<bool, ModelCatalogError> {
         let mut catalogue = self.lock_catalogue();
-        let Some(index) = catalogue.models.iter().position(|model| model.id == model_id) else {
+        let Some(index) = catalogue
+            .models
+            .iter()
+            .position(|model| model.id == model_id)
+        else {
             return Ok(false);
         };
-        let removal_path = catalogue
-            .resolve_model_path(model_id, &self.root)
-            .ok();
+        let removal_path = catalogue.resolve_model_path(model_id, &self.root).ok();
         let mut next_catalogue = catalogue.clone();
         next_catalogue.models.remove(index);
         persist_catalogue(&self.root, &next_catalogue)?;
@@ -268,10 +270,7 @@ fn persist_catalogue(root: &Path, catalogue: &ModelCatalog) -> Result<(), ModelC
     let json = catalogue.to_json_pretty()?;
     static NEXT_WRITE: AtomicU64 = AtomicU64::new(1);
     let nonce = NEXT_WRITE.fetch_add(1, Ordering::Relaxed);
-    let temporary_path = root.join(format!(
-        ".catalog.json.tmp-{}-{nonce}",
-        std::process::id()
-    ));
+    let temporary_path = root.join(format!(".catalog.json.tmp-{}-{nonce}", std::process::id()));
     let catalogue_path = root.join(CATALOG_FILE);
     let backup_path = root.join(CATALOG_BACKUP_FILE);
 
@@ -379,7 +378,11 @@ mod tests {
         let result = library.import_gguf(&source, import_options()).unwrap();
         assert_eq!(result.entry.architecture.as_deref(), Some("llama"));
         assert_eq!(result.entry.context_length, 2048);
-        assert!(result.entry.sha256.as_ref().is_some_and(|value| value.len() == 64));
+        assert!(result
+            .entry
+            .sha256
+            .as_ref()
+            .is_some_and(|value| value.len() == 64));
         let stored_path = library.model_path("test-model").unwrap();
         assert_eq!(fs::read(source).unwrap(), fs::read(stored_path).unwrap());
 

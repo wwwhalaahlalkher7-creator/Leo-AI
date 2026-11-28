@@ -1,18 +1,17 @@
 //! Runtime abstraction and concrete local llama.cpp adapter boundaries.
 
 pub mod gguf;
+mod local_llama_runtime;
 pub mod model_catalog;
 pub mod model_library;
 pub mod native;
-mod local_llama_runtime;
 
 pub use local_llama_runtime::LocalLlamaRuntime;
-pub use model_library::{ModelImportOptions, ModelImportResult, ModelLibrary};
 pub use model_catalog::{
-    DeviceResources, LocalModelEntry, ModelCatalog, ModelCatalogError, ModelFit,
-    sha256_file, verify_file_integrity, verify_file_size,
-    MODEL_CATALOG_SCHEMA_VERSION,
+    sha256_file, verify_file_integrity, verify_file_size, DeviceResources, LocalModelEntry,
+    ModelCatalog, ModelCatalogError, ModelFit, MODEL_CATALOG_SCHEMA_VERSION,
 };
+pub use model_library::{ModelImportOptions, ModelImportResult, ModelLibrary};
 
 use leo_shared::{
     AssistantRequest, ExecutionResult, RuntimeCapabilities, RuntimeDescriptor, RuntimeEvent,
@@ -49,14 +48,10 @@ pub fn select_runtime(candidates: &[RuntimeCandidate], allow_remote: bool) -> Op
         .iter()
         .enumerate()
         .filter(|(_, candidate)| {
-            matches!(
-                candidate.descriptor.state,
-                leo_shared::RuntimeState::Ready
-            ) && candidate.model_loaded
+            matches!(candidate.descriptor.state, leo_shared::RuntimeState::Ready)
+                && candidate.model_loaded
         })
-        .filter(|(_, candidate)| {
-            allow_remote || candidate.capabilities.offline_inference
-        })
+        .filter(|(_, candidate)| allow_remote || candidate.capabilities.offline_inference)
         .min_by_key(|(_, candidate)| match candidate.descriptor.kind {
             leo_shared::RuntimeKind::LocalLlama => 0,
             leo_shared::RuntimeKind::Mock => 1,
@@ -92,7 +87,10 @@ mod tests {
             code: "model_unavailable".to_owned(),
             message: "No local model is loaded".to_owned(),
         };
-        assert_eq!(error.to_string(), "model_unavailable: No local model is loaded");
+        assert_eq!(
+            error.to_string(),
+            "model_unavailable: No local model is loaded"
+        );
     }
 
     #[test]

@@ -41,13 +41,19 @@ pub struct GgufInspection {
 
 pub fn inspect_gguf_file(path: &str) -> Result<GgufInspection, String> {
     let file_path = Path::new(path);
-    let extension = file_path.extension().and_then(|value| value.to_str()).unwrap_or("");
+    let extension = file_path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
     if !extension.eq_ignore_ascii_case("gguf") {
         return Err("امتداد الملف ليس GGUF".to_owned());
     }
 
     let mut file = File::open(file_path).map_err(|error| format!("تعذر فتح الملف: {error}"))?;
-    let size_bytes = file.metadata().map_err(|error| format!("تعذر قراءة معلومات الملف: {error}"))?.len();
+    let size_bytes = file
+        .metadata()
+        .map_err(|error| format!("تعذر قراءة معلومات الملف: {error}"))?
+        .len();
     if size_bytes < HEADER_BYTES {
         return Err("الملف أصغر من ترويسة GGUF الأساسية".to_owned());
     }
@@ -62,7 +68,9 @@ pub fn inspect_gguf_file(path: &str) -> Result<GgufInspection, String> {
     let metadata_count = read_u64(&mut file, size_bytes)?;
 
     if !(2..=3).contains(&format_version) {
-        return Err(format!("إصدار GGUF غير مدعوم للفحص الأولي: {format_version}"));
+        return Err(format!(
+            "إصدار GGUF غير مدعوم للفحص الأولي: {format_version}"
+        ));
     }
     if tensor_count == 0 || tensor_count > MAX_TENSORS {
         return Err("عدد الموترات خارج النطاق المتوقع لملف نموذج".to_owned());
@@ -85,13 +93,15 @@ pub fn inspect_gguf_file(path: &str) -> Result<GgufInspection, String> {
                 metadata.model_name = Some(read_string_value(&mut file, size_bytes, value_type)?);
             }
             "tokenizer.ggml.model" => {
-                metadata.tokenizer_model = Some(read_string_value(&mut file, size_bytes, value_type)?);
+                metadata.tokenizer_model =
+                    Some(read_string_value(&mut file, size_bytes, value_type)?);
             }
             "general.file_type" => {
                 metadata.file_type = Some(read_unsigned_value(&mut file, size_bytes, value_type)?);
             }
             "general.parameter_count" => {
-                metadata.parameter_count = Some(read_unsigned_value(&mut file, size_bytes, value_type)?);
+                metadata.parameter_count =
+                    Some(read_unsigned_value(&mut file, size_bytes, value_type)?);
             }
             _ if key.ends_with(".context_length")
                 || key.ends_with(".block_count")
@@ -127,7 +137,11 @@ pub fn inspect_gguf_file(path: &str) -> Result<GgufInspection, String> {
     }
 
     Ok(GgufInspection {
-        file_name: file_path.file_name().and_then(|value| value.to_str()).unwrap_or("model.gguf").to_owned(),
+        file_name: file_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("model.gguf")
+            .to_owned(),
         size_bytes,
         format_version,
         tensor_count,
@@ -142,7 +156,9 @@ fn io_error(error: std::io::Error) -> String {
 
 fn ensure_remaining(file: &mut File, file_size: u64, bytes: u64) -> Result<(), String> {
     let position = file.stream_position().map_err(io_error)?;
-    let end = position.checked_add(bytes).ok_or_else(|| "تجاوز طول بيانات GGUF النطاق".to_owned())?;
+    let end = position
+        .checked_add(bytes)
+        .ok_or_else(|| "تجاوز طول بيانات GGUF النطاق".to_owned())?;
     if end > file_size {
         return Err("بيانات GGUF الوصفية مبتورة أو تتجاوز حجم الملف".to_owned());
     }
@@ -169,7 +185,8 @@ fn read_string(file: &mut File, file_size: u64, max_len: u64) -> Result<String, 
         return Err("حجم نص البيانات الوصفية يتجاوز الحد الآمن".to_owned());
     }
     ensure_remaining(file, file_size, length)?;
-    let length_usize = usize::try_from(length).map_err(|_| "طول النص غير مدعوم على هذا الجهاز".to_owned())?;
+    let length_usize =
+        usize::try_from(length).map_err(|_| "طول النص غير مدعوم على هذا الجهاز".to_owned())?;
     let mut bytes = vec![0_u8; length_usize];
     file.read_exact(&mut bytes).map_err(io_error)?;
     String::from_utf8(bytes).map_err(|_| "نص البيانات الوصفية ليس UTF-8 صالحاً".to_owned())
@@ -219,9 +236,14 @@ fn skip_value(file: &mut File, file_size: u64, value_type: u32) -> Result<(), St
                 return Err("عدد عناصر مصفوفة GGUF يتجاوز الحد الآمن".to_owned());
             }
             if let Some(size) = primitive_size(element_type) {
-                let total = size.checked_mul(count).ok_or_else(|| "حجم مصفوفة GGUF تجاوز النطاق".to_owned())?;
+                let total = size
+                    .checked_mul(count)
+                    .ok_or_else(|| "حجم مصفوفة GGUF تجاوز النطاق".to_owned())?;
                 ensure_remaining(file, file_size, total)?;
-                file.seek(SeekFrom::Current(i64::try_from(total).map_err(|_| "حجم مصفوفة GGUF غير مدعوم".to_owned())?)).map_err(io_error)?;
+                file.seek(SeekFrom::Current(
+                    i64::try_from(total).map_err(|_| "حجم مصفوفة GGUF غير مدعوم".to_owned())?,
+                ))
+                .map_err(io_error)?;
             } else if element_type == 8 {
                 for _ in 0..count {
                     skip_string(file, file_size)?;
@@ -266,7 +288,10 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_file(name: &str, bytes: &[u8]) -> String {
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let path = std::env::temp_dir().join(format!("leo-{stamp}-{name}"));
         fs::write(&path, bytes).unwrap();
         path.to_string_lossy().into_owned()
@@ -310,7 +335,10 @@ mod tests {
         let path = temp_file("metadata.gguf", &bytes);
         let result = inspect_gguf_file(&path).unwrap();
         assert_eq!(result.metadata.architecture.as_deref(), Some("llama"));
-        assert_eq!(result.metadata.model_name.as_deref(), Some("Leo test model"));
+        assert_eq!(
+            result.metadata.model_name.as_deref(),
+            Some("Leo test model")
+        );
         assert_eq!(result.metadata.context_length, Some(4096));
         assert_eq!(result.metadata.block_count, Some(32));
         assert_eq!(result.metadata.file_type, Some(15));
@@ -358,11 +386,15 @@ mod tests {
     #[test]
     fn rejects_wrong_magic_extension_truncated_and_unsupported_version() {
         let wrong_magic = temp_file("wrong.gguf", b"NOPE00000000000000000000");
-        assert!(inspect_gguf_file(&wrong_magic).unwrap_err().contains("توقيع"));
+        assert!(inspect_gguf_file(&wrong_magic)
+            .unwrap_err()
+            .contains("توقيع"));
         fs::remove_file(wrong_magic).unwrap();
 
         let wrong_extension = temp_file("model.bin", b"GGUF00000000000000000000");
-        assert!(inspect_gguf_file(&wrong_extension).unwrap_err().contains("امتداد"));
+        assert!(inspect_gguf_file(&wrong_extension)
+            .unwrap_err()
+            .contains("امتداد"));
         fs::remove_file(wrong_extension).unwrap();
 
         let short = temp_file("short.gguf", b"GGUF");
@@ -372,7 +404,9 @@ mod tests {
         let mut bytes = test_header(1);
         bytes[4..8].copy_from_slice(&99_u32.to_le_bytes());
         let unsupported = temp_file("version.gguf", &bytes);
-        assert!(inspect_gguf_file(&unsupported).unwrap_err().contains("إصدار"));
+        assert!(inspect_gguf_file(&unsupported)
+            .unwrap_err()
+            .contains("إصدار"));
         fs::remove_file(unsupported).unwrap();
     }
 

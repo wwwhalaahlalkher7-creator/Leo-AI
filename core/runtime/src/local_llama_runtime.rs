@@ -5,11 +5,11 @@
 
 use crate::gguf::{inspect_gguf_file, GgufInspection};
 use crate::model_catalog::{verify_file_integrity, LocalModelEntry, ModelCatalog};
-use crate::{AssistantRuntime, RuntimeError};
 use crate::native::engine::{
-    self, NativeChatMessage, NativeEngineStatus, NativeGenerationOperation,
-    NativeMemoryOperation, NativeMemorySnapshot, NativeModelOperation,
+    self, NativeChatMessage, NativeEngineStatus, NativeGenerationOperation, NativeMemoryOperation,
+    NativeMemorySnapshot, NativeModelOperation,
 };
+use crate::{AssistantRuntime, RuntimeError};
 use leo_shared::{
     AssistantRequest, ExecutionResult, ExecutionState, MessageRole, RuntimeCapabilities,
     RuntimeDescriptor, RuntimeEvent, RuntimeKind, RuntimeState,
@@ -68,15 +68,11 @@ impl LocalLlamaRuntime {
                 code: "model_path_rejected".to_owned(),
                 message: error.to_string(),
             })?;
-        verify_file_integrity(
-            &model_path,
-            entry.file_size_bytes,
-            entry.sha256.as_deref(),
-        )
-        .map_err(|error| RuntimeError {
-            code: "model_file_integrity_failed".to_owned(),
-            message: error.to_string(),
-        })?;
+        verify_file_integrity(&model_path, entry.file_size_bytes, entry.sha256.as_deref())
+            .map_err(|error| RuntimeError {
+                code: "model_file_integrity_failed".to_owned(),
+                message: error.to_string(),
+            })?;
         let inspection = self.inspect_model(&model_path)?;
         validate_manifest_metadata(entry, &inspection)?;
         if let Some(model_context) = inspection.metadata.context_length {
@@ -117,10 +113,8 @@ fn validate_manifest_metadata(
     entry: &LocalModelEntry,
     inspection: &GgufInspection,
 ) -> Result<(), RuntimeError> {
-    if let (Some(expected), Some(actual)) = (
-        &entry.architecture,
-        &inspection.metadata.architecture,
-    ) {
+    if let (Some(expected), Some(actual)) = (&entry.architecture, &inspection.metadata.architecture)
+    {
         if !expected.eq_ignore_ascii_case(actual) {
             return Err(RuntimeError {
                 code: "model_metadata_mismatch".to_owned(),

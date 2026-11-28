@@ -106,15 +106,34 @@ impl AgentRouter {
         ) || contains_any(
             &text,
             &[
-                "create app", "build app", "develop app", "create an application",
-                "أنشئ تطبيق", "انشئ تطبيق", "أنشئ برنامج", "انشئ برنامج", "طور تطبيق", "طوّر تطبيق",
+                "create app",
+                "build app",
+                "develop app",
+                "create an application",
+                "أنشئ تطبيق",
+                "انشئ تطبيق",
+                "أنشئ برنامج",
+                "انشئ برنامج",
+                "طور تطبيق",
+                "طوّر تطبيق",
             ],
         );
         let has_math = contains_any(
             &text,
             &[
-                "math", "equation", "calculate", "integral", "limit", "derivative",
-                "رياضيات", "معادلة", "احسب", "حساب", "نهاية", "تكامل", "اشتقاق",
+                "math",
+                "equation",
+                "calculate",
+                "integral",
+                "limit",
+                "derivative",
+                "رياضيات",
+                "معادلة",
+                "احسب",
+                "حساب",
+                "نهاية",
+                "تكامل",
+                "اشتقاق",
             ],
         );
         let has_research = contains_any(
@@ -157,8 +176,15 @@ impl AgentRouter {
         let has_data = contains_any(
             &text,
             &[
-                "csv", "json", "dataset", "statistics", "spreadsheet", "تحليل بيانات",
-                "إحصاء", "احصاء", "جدول بيانات",
+                "csv",
+                "json",
+                "dataset",
+                "statistics",
+                "spreadsheet",
+                "تحليل بيانات",
+                "إحصاء",
+                "احصاء",
+                "جدول بيانات",
             ],
         );
         let has_files = contains_any(
@@ -183,8 +209,28 @@ impl AgentRouter {
         let has_device = contains_any(
             &text,
             &[
-                "open app", "launch app", "settings", "calendar", "appointment", "schedule event", "add event", "clipboard", "copy to clipboard", "افتح التطبيق",
-                "افتح تطبيق", "إعدادات الجهاز", "اعدادات الجهاز", "شغل التطبيق", "اغلق التطبيق", "التقويم", "موعد", "إضافة موعد", "اضافة موعد", "أنشئ حدث", "انسخ إلى الحافظة", "انسخ النص",
+                "open app",
+                "launch app",
+                "settings",
+                "calendar",
+                "appointment",
+                "schedule event",
+                "add event",
+                "clipboard",
+                "copy to clipboard",
+                "افتح التطبيق",
+                "افتح تطبيق",
+                "إعدادات الجهاز",
+                "اعدادات الجهاز",
+                "شغل التطبيق",
+                "اغلق التطبيق",
+                "التقويم",
+                "موعد",
+                "إضافة موعد",
+                "اضافة موعد",
+                "أنشئ حدث",
+                "انسخ إلى الحافظة",
+                "انسخ النص",
             ],
         );
         let has_communications = contains_any(
@@ -213,16 +259,47 @@ impl AgentRouter {
         let has_compound_intent = contains_any(
             &text,
             &[
-                " then ", " after that ", " and then ", "also", "وبعدها", "بعدها", "ثم", "بالإضافة",
-                "بالاضافة", "مع مراجعة", "ثم راجع", "وبعد ذلك",
+                " then ",
+                " after that ",
+                " and then ",
+                "also",
+                "وبعدها",
+                "بعدها",
+                "ثم",
+                "بالإضافة",
+                "بالاضافة",
+                "مع مراجعة",
+                "ثم راجع",
+                "وبعد ذلك",
             ],
         );
+        // Mentioning skills is not the same as asking to create or save one.
+        // Route to the curator only when the request contains an explicit
+        // workflow-learning or skill-creation action.
         let has_skill_learning = contains_any(
             &text,
             &[
-                "skill", "learn this workflow", "save this workflow", "create a skill",
-                "مهارة", "مهارات", "تعلم هذه الطريقة", "احفظ الطريقة", "احفظها كمهارة",
-                "حول هذه الخطوات إلى مهارة", "حوّل هذه الخطوات إلى مهارة",
+                "learn this workflow",
+                "save this workflow",
+                "create a skill",
+                "make this a skill",
+                "turn this into a skill",
+                "save it as a skill",
+                "learn this as a skill",
+                "تعلم هذه الطريقة",
+                "احفظ الطريقة",
+                "احفظ هذه الطريقة",
+                "احفظها كمهارة",
+                "احفظ هذا كمهارة",
+                "أنشئ مهارة",
+                "انشئ مهارة",
+                "اصنع مهارة",
+                "حول هذه الخطوات إلى مهارة",
+                "حوّل هذه الخطوات إلى مهارة",
+                "حولها إلى مهارة",
+                "حوّلها إلى مهارة",
+                "سجل هذه كمهارة",
+                "سجلها كمهارة",
             ],
         );
 
@@ -299,7 +376,8 @@ impl AgentRouter {
             })
             .collect::<Vec<_>>();
         let rationale = if selected.len() == 1 && selected[0] == "general" {
-            "لم يتم تحديد تخصص متخصص؛ سيستخدم ليو المساعد العام لتجنب إشراك وكلاء غير ضروريين.".to_owned()
+            "لم يتم تحديد تخصص متخصص؛ سيستخدم ليو المساعد العام لتجنب إشراك وكلاء غير ضروريين."
+                .to_owned()
         } else if selected.iter().any(|id| *id == "planner") {
             "الطلب يتضمن عدة خطوات أو مجالات؛ سينسق المخطط أصغر فريق متخصص مناسب.".to_owned()
         } else {
@@ -328,11 +406,19 @@ impl AgentRouter {
             return Err(PlanValidationError::EmptyGoal);
         }
         if goal.chars().count() > MAX_TASK_GOAL_CHARS {
-            return Err(PlanValidationError::GoalTooLong { max_chars: MAX_TASK_GOAL_CHARS });
+            return Err(PlanValidationError::GoalTooLong {
+                max_chars: MAX_TASK_GOAL_CHARS,
+            });
         }
         let selection = self.route(goal);
-        let has_planner = selection.selected_agent_ids.iter().any(|id| id == "planner");
-        let has_verifier = selection.selected_agent_ids.iter().any(|id| id == "verifier");
+        let has_planner = selection
+            .selected_agent_ids
+            .iter()
+            .any(|id| id == "planner");
+        let has_verifier = selection
+            .selected_agent_ids
+            .iter()
+            .any(|id| id == "verifier");
         let specialists = selection
             .selected_agent_ids
             .iter()
@@ -357,13 +443,13 @@ impl AgentRouter {
 
         let mut specialist_step_ids = Vec::with_capacity(specialists.len());
         for (index, agent_id) in specialists.iter().enumerate() {
-            let agent = self
-                .catalog
-                .get(agent_id)
-                .ok_or_else(|| PlanValidationError::UnknownAgent {
-                    step_id: format!("specialist_{index}"),
-                    agent_id: agent_id.clone(),
-                })?;
+            let agent =
+                self.catalog
+                    .get(agent_id)
+                    .ok_or_else(|| PlanValidationError::UnknownAgent {
+                        step_id: format!("specialist_{index}"),
+                        agent_id: agent_id.clone(),
+                    })?;
             let step_id = format!("specialist_{index}");
             steps.push(TaskStep {
                 id: step_id.clone(),
@@ -435,11 +521,19 @@ fn normalize_request(value: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlanValidationError {
     EmptyGoal,
-    GoalTooLong { max_chars: usize },
+    GoalTooLong {
+        max_chars: usize,
+    },
     EmptySteps,
     DuplicateStepId(String),
-    UnknownAgent { step_id: String, agent_id: String },
-    UnknownDependency { step_id: String, dependency_id: String },
+    UnknownAgent {
+        step_id: String,
+        agent_id: String,
+    },
+    UnknownDependency {
+        step_id: String,
+        dependency_id: String,
+    },
     SelfDependency(String),
     InvalidInitialResult(String),
     DependencyCycle,
@@ -449,18 +543,29 @@ impl fmt::Display for PlanValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyGoal => write!(formatter, "task goal cannot be empty"),
-            Self::GoalTooLong { max_chars } => write!(formatter, "task goal exceeds {max_chars} characters"),
+            Self::GoalTooLong { max_chars } => {
+                write!(formatter, "task goal exceeds {max_chars} characters")
+            }
             Self::EmptySteps => write!(formatter, "task plan must contain at least one step"),
             Self::DuplicateStepId(id) => write!(formatter, "duplicate task step id: {id}"),
             Self::UnknownAgent { step_id, agent_id } => {
-                write!(formatter, "step {step_id} references unknown agent {agent_id}")
+                write!(
+                    formatter,
+                    "step {step_id} references unknown agent {agent_id}"
+                )
             }
-            Self::UnknownDependency { step_id, dependency_id } => write!(
+            Self::UnknownDependency {
+                step_id,
+                dependency_id,
+            } => write!(
                 formatter,
                 "step {step_id} references unknown dependency {dependency_id}"
             ),
             Self::SelfDependency(id) => write!(formatter, "step {id} depends on itself"),
-            Self::InvalidInitialResult(id) => write!(formatter, "resume state contains an invalid result for step {id}"),
+            Self::InvalidInitialResult(id) => write!(
+                formatter,
+                "resume state contains an invalid result for step {id}"
+            ),
             Self::DependencyCycle => write!(formatter, "task plan contains a dependency cycle"),
         }
     }
@@ -477,7 +582,9 @@ pub fn validate_plan(
         return Err(PlanValidationError::EmptyGoal);
     }
     if goal.chars().count() > MAX_TASK_GOAL_CHARS {
-        return Err(PlanValidationError::GoalTooLong { max_chars: MAX_TASK_GOAL_CHARS });
+        return Err(PlanValidationError::GoalTooLong {
+            max_chars: MAX_TASK_GOAL_CHARS,
+        });
     }
     if steps.is_empty() {
         return Err(PlanValidationError::EmptySteps);
@@ -512,7 +619,9 @@ pub fn validate_plan(
                     dependency_id: dependency.clone(),
                 });
             }
-            *indegree.get_mut(step.id.as_str()).expect("step id inserted") += 1;
+            *indegree
+                .get_mut(step.id.as_str())
+                .expect("step id inserted") += 1;
             dependents
                 .entry(dependency.as_str())
                 .or_default()
@@ -581,13 +690,17 @@ mod tests {
 
     #[test]
     fn multi_domain_task_uses_planner_and_relevant_specialists() {
-        let selection = router().route(
-            "أنشئ تطبيق Flutter ثم راجع الكود وشغّل الاختبارات",
-        );
+        let selection = router().route("أنشئ تطبيق Flutter ثم راجع الكود وشغّل الاختبارات");
         assert!(selection.selected_agent_ids.contains(&"planner".to_owned()));
-        assert!(selection.selected_agent_ids.contains(&"programmer".to_owned()));
-        assert!(selection.selected_agent_ids.contains(&"code_reviewer".to_owned()));
-        assert!(selection.selected_agent_ids.contains(&"verifier".to_owned()));
+        assert!(selection
+            .selected_agent_ids
+            .contains(&"programmer".to_owned()));
+        assert!(selection
+            .selected_agent_ids
+            .contains(&"code_reviewer".to_owned()));
+        assert!(selection
+            .selected_agent_ids
+            .contains(&"verifier".to_owned()));
     }
 
     #[test]
@@ -600,6 +713,19 @@ mod tests {
     fn learning_a_reusable_workflow_routes_to_skill_curator() {
         let selection = router().route("احفظ الطريقة التي استخدمناها كمهارة");
         assert_eq!(selection.selected_agent_ids, vec!["skill_curator"]);
+
+        let english_selection = router().route("Save this workflow as a skill");
+        assert_eq!(english_selection.selected_agent_ids, vec!["skill_curator"]);
+    }
+
+    #[test]
+    fn general_questions_about_skills_do_not_route_to_skill_curator() {
+        let english_selection =
+            router().route("What is the difference between memory and skills?");
+        assert_eq!(english_selection.selected_agent_ids, vec!["general"]);
+
+        let arabic_selection = router().route("اشرح لي كيف تعمل المهارات في ليو");
+        assert_eq!(arabic_selection.selected_agent_ids, vec!["general"]);
     }
 
     #[test]
@@ -663,7 +789,9 @@ mod tests {
 
     #[test]
     fn one_specialist_request_does_not_spawn_a_planner_team() {
-        let work = router().build_plan("math-1", "احسب تكامل x من صفر إلى واحد").unwrap();
+        let work = router()
+            .build_plan("math-1", "احسب تكامل x من صفر إلى واحد")
+            .unwrap();
         assert_eq!(work.agents, vec!["math_science"]);
         assert_eq!(work.plan.steps.len(), 1);
         assert_eq!(work.plan.steps[0].agent_id, "math_science");
@@ -676,7 +804,6 @@ mod tests {
             PlanValidationError::EmptyGoal
         );
     }
-
 
     #[test]
     fn oversized_task_goal_is_rejected_before_building_a_dag() {
@@ -714,35 +841,55 @@ mod tests {
         let catalog = AgentCatalog::built_in().unwrap();
         let steps = vec![
             TaskStep {
-                id: "first".into(), objective: "First".into(), agent_id: "planner".into(),
-                depends_on: vec!["second".into()], required_capabilities: vec![],
+                id: "first".into(),
+                objective: "First".into(),
+                agent_id: "planner".into(),
+                depends_on: vec!["second".into()],
+                required_capabilities: vec![],
             },
             TaskStep {
-                id: "second".into(), objective: "Second".into(), agent_id: "programmer".into(),
-                depends_on: vec!["first".into()], required_capabilities: vec![],
+                id: "second".into(),
+                objective: "Second".into(),
+                agent_id: "programmer".into(),
+                depends_on: vec!["first".into()],
+                required_capabilities: vec![],
             },
         ];
-        assert_eq!(validate_plan("Cycle", &steps, &catalog), Err(PlanValidationError::DependencyCycle));
+        assert_eq!(
+            validate_plan("Cycle", &steps, &catalog),
+            Err(PlanValidationError::DependencyCycle)
+        );
     }
 
     #[test]
     fn unknown_agent_is_rejected() {
         let catalog = AgentCatalog::built_in().unwrap();
         let steps = vec![TaskStep {
-            id: "one".into(), objective: "Do work".into(), agent_id: "not-real".into(),
-            depends_on: vec![], required_capabilities: vec![],
+            id: "one".into(),
+            objective: "Do work".into(),
+            agent_id: "not-real".into(),
+            depends_on: vec![],
+            required_capabilities: vec![],
         }];
-        assert!(matches!(validate_plan("Work", &steps, &catalog), Err(PlanValidationError::UnknownAgent { .. })));
+        assert!(matches!(
+            validate_plan("Work", &steps, &catalog),
+            Err(PlanValidationError::UnknownAgent { .. })
+        ));
     }
 
     #[test]
     fn full_domain_plan_is_supported() {
         let catalog = AgentCatalog::built_in().unwrap();
         let plan = TaskPlan {
-            id: "task".into(), goal: "Solve and review".into(), state: TaskState::Planned,
+            id: "task".into(),
+            goal: "Solve and review".into(),
+            state: TaskState::Planned,
             steps: vec![TaskStep {
-                id: "solve".into(), objective: "Solve equation".into(), agent_id: "math_science".into(),
-                depends_on: vec![], required_capabilities: vec!["compute.safe_math".into()],
+                id: "solve".into(),
+                objective: "Solve equation".into(),
+                agent_id: "math_science".into(),
+                depends_on: vec![],
+                required_capabilities: vec!["compute.safe_math".into()],
             }],
         };
         assert!(validate_task_plan(&plan, &catalog).is_ok());

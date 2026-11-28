@@ -47,15 +47,24 @@ pub struct AgentRunError {
 
 impl AgentRunError {
     pub fn retryable(message: impl Into<String>) -> Self {
-        Self { kind: AgentRunErrorKind::Retryable, message: message.into() }
+        Self {
+            kind: AgentRunErrorKind::Retryable,
+            message: message.into(),
+        }
     }
 
     pub fn permanent(message: impl Into<String>) -> Self {
-        Self { kind: AgentRunErrorKind::Permanent, message: message.into() }
+        Self {
+            kind: AgentRunErrorKind::Permanent,
+            message: message.into(),
+        }
     }
 
     pub fn cancelled() -> Self {
-        Self { kind: AgentRunErrorKind::Cancelled, message: "تم إلغاء المهمة.".to_owned() }
+        Self {
+            kind: AgentRunErrorKind::Cancelled,
+            message: "تم إلغاء المهمة.".to_owned(),
+        }
     }
 }
 
@@ -141,10 +150,16 @@ impl std::fmt::Display for AgentToolProposalError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MalformedEnvelope { step_id } => {
-                write!(formatter, "وكيل الأدوات أنتج طلباً غير مطابق للبروتوكول في {step_id}.")
+                write!(
+                    formatter,
+                    "وكيل الأدوات أنتج طلباً غير مطابق للبروتوكول في {step_id}."
+                )
             }
             Self::UnsupportedTool { step_id, agent_id } => {
-                write!(formatter, "الوكيل {agent_id} اقترح أداة خارج نطاق تخصصه في {step_id}.")
+                write!(
+                    formatter,
+                    "الوكيل {agent_id} اقترح أداة خارج نطاق تخصصه في {step_id}."
+                )
             }
             Self::MultipleProposals => formatter.write_str(
                 "اقترح أكثر من وكيل إجراءً واحداً؛ أوقف Leo التسليم لمنع تنفيذ سلسلة غير معتمدة.",
@@ -172,8 +187,10 @@ fn has_zoned_iso8601_shape(value: &str) -> bool {
         let digits = |byte: u8| byte.is_ascii_digit();
         let sign_valid = matches!(bytes[offset], b'+' | b'-');
         let colon_valid = bytes[offset + 3] == b':';
-        let digits_valid = digits(bytes[offset + 1]) && digits(bytes[offset + 2])
-            && digits(bytes[offset + 4]) && digits(bytes[offset + 5]);
+        let digits_valid = digits(bytes[offset + 1])
+            && digits(bytes[offset + 2])
+            && digits(bytes[offset + 4])
+            && digits(bytes[offset + 5]);
         // Do not subtract ASCII zero until the byte has been proven to be a digit.
         // Model output is untrusted and malformed offsets must never panic here.
         let (hours, minutes) = if digits_valid {
@@ -184,8 +201,15 @@ fn has_zoned_iso8601_shape(value: &str) -> bool {
         } else {
             (u16::MAX, u16::MAX)
         };
-        (offset, sign_valid && colon_valid && digits_valid && hours <= 14 && minutes <= 59
-            && (hours < 14 || minutes == 0))
+        (
+            offset,
+            sign_valid
+                && colon_valid
+                && digits_valid
+                && hours <= 14
+                && minutes <= 59
+                && (hours < 14 || minutes == 0),
+        )
     } else {
         (0, false)
     };
@@ -194,17 +218,26 @@ fn has_zoned_iso8601_shape(value: &str) -> bool {
     }
     let core = &bytes[..body_end];
     let required_digit_positions = [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15];
-    if required_digit_positions.iter().any(|index| !core[*index].is_ascii_digit())
-        || core[4] != b'-' || core[7] != b'-' || core[10] != b'T' || core[13] != b':' {
+    if required_digit_positions
+        .iter()
+        .any(|index| !core[*index].is_ascii_digit())
+        || core[4] != b'-'
+        || core[7] != b'-'
+        || core[10] != b'T'
+        || core[13] != b':'
+    {
         return false;
     }
     if body_end == 16 {
         return true;
     }
-    if core[16] != b':' || body_end < 19 || !core[17].is_ascii_digit() || !core[18].is_ascii_digit() {
+    if core[16] != b':' || body_end < 19 || !core[17].is_ascii_digit() || !core[18].is_ascii_digit()
+    {
         return false;
     }
-    if body_end == 19 { return true; }
+    if body_end == 19 {
+        return true;
+    }
     core[19] == b'.' && body_end > 20 && core[20..].iter().all(|byte| byte.is_ascii_digit())
 }
 
@@ -221,22 +254,37 @@ pub fn extract_agent_tool_proposal(
 
     for result in results.iter().filter(|result| {
         result.status == AgentStepStatus::Succeeded
-            && matches!(result.agent_id.as_str(), "file_operator" | "device_operator" | "communications")
+            && matches!(
+                result.agent_id.as_str(),
+                "file_operator" | "device_operator" | "communications"
+            )
     }) {
         let trimmed = result.output.trim();
         if !trimmed.contains(START) && !trimmed.contains(END) {
             continue;
         }
-        let Some(payload) = trimmed.strip_prefix(START).and_then(|value| value.strip_suffix(END)) else {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+        let Some(payload) = trimmed
+            .strip_prefix(START)
+            .and_then(|value| value.strip_suffix(END))
+        else {
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         };
         if payload.len() > 40 * 1024 {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         }
-        let decoded: serde_json::Value = serde_json::from_str(payload.trim())
-            .map_err(|_| AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() })?;
+        let decoded: serde_json::Value = serde_json::from_str(payload.trim()).map_err(|_| {
+            AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            }
+        })?;
         let Some(envelope) = decoded.as_object() else {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         };
         if envelope.len() != 4
             || !envelope.contains_key("version")
@@ -245,88 +293,210 @@ pub fn extract_agent_tool_proposal(
             || !envelope.contains_key("arguments")
             || envelope.get("version").and_then(serde_json::Value::as_u64) != Some(1)
         {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         }
-        let call_id = envelope.get("id").and_then(serde_json::Value::as_str)
-            .filter(|id| !id.is_empty() && id.len() <= 64 && id.chars().all(|character| {
-                character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
-            }))
-            .ok_or_else(|| AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() })?;
+        let call_id = envelope
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| {
+                !id.is_empty()
+                    && id.len() <= 64
+                    && id.chars().all(|character| {
+                        character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+                    })
+            })
+            .ok_or_else(|| AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            })?;
         let Some(name) = envelope.get("name").and_then(serde_json::Value::as_str) else {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         };
         let expected: &[&str] = match name {
             "files.read_selected" | "files.open_selected" => &[],
             "workspace.write_file" => &["relative_path", "content"],
-            "calendar.create_event" => &["title", "start_iso", "end_iso", "location", "description"],
+            "calendar.create_event" => {
+                &["title", "start_iso", "end_iso", "location", "description"]
+            }
             "clipboard.copy_text" => &["content"],
             "email.compose" => &["to", "subject", "body"],
             "phone.dial" => &["number"],
             "messages.compose" => &["number", "body"],
             "web.open" => &["url"],
             "app.launch" => &["target"],
-            _ => return Err(AgentToolProposalError::UnsupportedTool {
-                step_id: result.step_id.clone(), agent_id: result.agent_id.clone(),
-            }),
+            _ => {
+                return Err(AgentToolProposalError::UnsupportedTool {
+                    step_id: result.step_id.clone(),
+                    agent_id: result.agent_id.clone(),
+                })
+            }
         };
-        let arguments = envelope.get("arguments").and_then(serde_json::Value::as_object);
+        let arguments = envelope
+            .get("arguments")
+            .and_then(serde_json::Value::as_object);
         let args_match = arguments.is_some_and(|arguments| {
             arguments.len() == expected.len()
-                && expected.iter().all(|key| arguments.get(*key).is_some_and(serde_json::Value::is_string))
+                && expected.iter().all(|key| {
+                    arguments
+                        .get(*key)
+                        .is_some_and(serde_json::Value::is_string)
+                })
         });
         if !args_match {
-            return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            return Err(AgentToolProposalError::MalformedEnvelope {
+                step_id: result.step_id.clone(),
+            });
         }
         if name == "calendar.create_event" {
             let arguments = arguments.expect("validated above");
-            let title = arguments.get("title").and_then(serde_json::Value::as_str).unwrap_or_default();
-            let start = arguments.get("start_iso").and_then(serde_json::Value::as_str).unwrap_or_default();
-            let end = arguments.get("end_iso").and_then(serde_json::Value::as_str).unwrap_or_default();
-            let location = arguments.get("location").and_then(serde_json::Value::as_str).unwrap_or_default();
-            let description = arguments.get("description").and_then(serde_json::Value::as_str).unwrap_or_default();
-            if title.trim().is_empty() || title.chars().count() > 200 ||
-                !has_zoned_iso8601_shape(start) || !has_zoned_iso8601_shape(end) ||
-                location.chars().count() > 300 || description.chars().count() > 2048 ||
-                has_inline_control(title) || has_inline_control(location) ||
-                description.chars().any(|character| character == '\u{7f}' ||
-                    (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))) {
-                return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            let title = arguments
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let start = arguments
+                .get("start_iso")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let end = arguments
+                .get("end_iso")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let location = arguments
+                .get("location")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let description = arguments
+                .get("description")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            if title.trim().is_empty()
+                || title.chars().count() > 200
+                || !has_zoned_iso8601_shape(start)
+                || !has_zoned_iso8601_shape(end)
+                || location.chars().count() > 300
+                || description.chars().count() > 2048
+                || has_inline_control(title)
+                || has_inline_control(location)
+                || description.chars().any(|character| {
+                    character == '\u{7f}'
+                        || (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))
+                })
+            {
+                return Err(AgentToolProposalError::MalformedEnvelope {
+                    step_id: result.step_id.clone(),
+                });
             }
         }
         if name == "clipboard.copy_text" {
-            let content = arguments.expect("validated above").get("content").and_then(serde_json::Value::as_str).unwrap_or_default();
-            if content.is_empty() || content.len() > 16 * 1024 || content.chars().count() > 10_000
-                || content.chars().any(|character| character == '\0' || character == '\u{7f}' || (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))) {
-                return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            let content = arguments
+                .expect("validated above")
+                .get("content")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            if content.is_empty()
+                || content.len() > 16 * 1024
+                || content.chars().count() > 10_000
+                || content.chars().any(|character| {
+                    character == '\0'
+                        || character == '\u{7f}'
+                        || (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))
+                })
+            {
+                return Err(AgentToolProposalError::MalformedEnvelope {
+                    step_id: result.step_id.clone(),
+                });
             }
         }
         if name == "workspace.write_file" {
             let arguments = arguments.expect("validated above");
-            let relative_path = arguments.get("relative_path").and_then(serde_json::Value::as_str).unwrap_or_default();
-            let content = arguments.get("content").and_then(serde_json::Value::as_str).unwrap_or_default();
-            if relative_path.is_empty() || relative_path.trim() != relative_path || relative_path.len() > 160 || relative_path == "." || relative_path == ".."
-                || relative_path.contains('/') || relative_path.contains('\\') || relative_path.contains(':') || relative_path.ends_with('.') || relative_path.ends_with(' ')
+            let relative_path = arguments
+                .get("relative_path")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let content = arguments
+                .get("content")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            if relative_path.is_empty()
+                || relative_path.trim() != relative_path
+                || relative_path.len() > 160
+                || relative_path == "."
+                || relative_path == ".."
+                || relative_path.contains('/')
+                || relative_path.contains('\\')
+                || relative_path.contains(':')
+                || relative_path.ends_with('.')
+                || relative_path.ends_with(' ')
                 || relative_path.chars().any(char::is_control)
-                || relative_path.chars().any(|character| "<>\"|?*".contains(character))
-                || content.chars().count() > 10_000 || content.len() > 16 * 1024
-                || content.chars().any(|character| character == '\0' || character == '\u{7f}'
-                    || (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))) {
-                return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+                || relative_path
+                    .chars()
+                    .any(|character| "<>\"|?*".contains(character))
+                || content.chars().count() > 10_000
+                || content.len() > 16 * 1024
+                || content.chars().any(|character| {
+                    character == '\0'
+                        || character == '\u{7f}'
+                        || (character.is_control() && !matches!(character, '\t' | '\r' | '\n'))
+                })
+            {
+                return Err(AgentToolProposalError::MalformedEnvelope {
+                    step_id: result.step_id.clone(),
+                });
             }
-            let device_name = relative_path.split('.').next().unwrap_or_default().to_ascii_uppercase();
-            if matches!(device_name.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9") {
-                return Err(AgentToolProposalError::MalformedEnvelope { step_id: result.step_id.clone() });
+            let device_name = relative_path
+                .split('.')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_uppercase();
+            if matches!(
+                device_name.as_str(),
+                "CON"
+                    | "PRN"
+                    | "AUX"
+                    | "NUL"
+                    | "COM1"
+                    | "COM2"
+                    | "COM3"
+                    | "COM4"
+                    | "COM5"
+                    | "COM6"
+                    | "COM7"
+                    | "COM8"
+                    | "COM9"
+                    | "LPT1"
+                    | "LPT2"
+                    | "LPT3"
+                    | "LPT4"
+                    | "LPT5"
+                    | "LPT6"
+                    | "LPT7"
+                    | "LPT8"
+                    | "LPT9"
+            ) {
+                return Err(AgentToolProposalError::MalformedEnvelope {
+                    step_id: result.step_id.clone(),
+                });
             }
         }
         let role_allows_tool = match result.agent_id.as_str() {
-            "file_operator" => matches!(name, "files.read_selected" | "files.open_selected" | "workspace.write_file"),
-            "device_operator" => matches!(name, "web.open" | "app.launch" | "calendar.create_event" | "clipboard.copy_text"),
+            "file_operator" => matches!(
+                name,
+                "files.read_selected" | "files.open_selected" | "workspace.write_file"
+            ),
+            "device_operator" => matches!(
+                name,
+                "web.open" | "app.launch" | "calendar.create_event" | "clipboard.copy_text"
+            ),
             "communications" => matches!(name, "email.compose" | "phone.dial" | "messages.compose"),
             _ => false,
         };
         if !role_allows_tool {
             return Err(AgentToolProposalError::UnsupportedTool {
-                step_id: result.step_id.clone(), agent_id: result.agent_id.clone(),
+                step_id: result.step_id.clone(),
+                agent_id: result.agent_id.clone(),
             });
         }
         if proposal.is_some() {
@@ -354,17 +524,50 @@ pub struct TaskExecutionReport {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecutionEvent {
-    StepStarted { step_id: String, agent_id: String, attempt: u8 },
-    StepDelta { step_id: String, agent_id: String, text: String },
-    StepRetry { step_id: String, agent_id: String, attempt: u8, message: String },
-    StepSucceeded { step_id: String, agent_id: String, attempts: u8 },
-    StepFailed { step_id: String, agent_id: String, attempts: u8, message: String },
-    StepSkipped { step_id: String, agent_id: String, reason: String },
-    StepCancelled { step_id: String, agent_id: String },
+    StepStarted {
+        step_id: String,
+        agent_id: String,
+        attempt: u8,
+    },
+    StepDelta {
+        step_id: String,
+        agent_id: String,
+        text: String,
+    },
+    StepRetry {
+        step_id: String,
+        agent_id: String,
+        attempt: u8,
+        message: String,
+    },
+    StepSucceeded {
+        step_id: String,
+        agent_id: String,
+        attempts: u8,
+    },
+    StepFailed {
+        step_id: String,
+        agent_id: String,
+        attempts: u8,
+        message: String,
+    },
+    StepSkipped {
+        step_id: String,
+        agent_id: String,
+        reason: String,
+    },
+    StepCancelled {
+        step_id: String,
+        agent_id: String,
+    },
     /// Durable checkpoint candidate containing only successfully completed steps.
     /// The Flutter host persists this event before any external handoff is shown.
-    ProgressCheckpoint { results: Vec<AgentStepResult> },
-    TaskFinished { status: TaskExecutionStatus },
+    ProgressCheckpoint {
+        results: Vec<AgentStepResult>,
+    },
+    TaskFinished {
+        status: TaskExecutionStatus,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -443,7 +646,9 @@ impl TaskCoordinator {
         // must not inject a downstream result while omitting its prerequisites.
         for result in results.values() {
             let Some(step) = plan.steps.iter().find(|step| step.id == result.step_id) else {
-                return Err(PlanValidationError::InvalidInitialResult(result.step_id.clone()));
+                return Err(PlanValidationError::InvalidInitialResult(
+                    result.step_id.clone(),
+                ));
             };
             let dependencies_restored = step.depends_on.iter().all(|dependency_id| {
                 results.get(dependency_id).is_some_and(|dependency| {
@@ -451,7 +656,9 @@ impl TaskCoordinator {
                 })
             });
             if !dependencies_restored {
-                return Err(PlanValidationError::InvalidInitialResult(result.step_id.clone()));
+                return Err(PlanValidationError::InvalidInitialResult(
+                    result.step_id.clone(),
+                ));
             }
         }
         let mut task_cancelled = false;
@@ -463,17 +670,23 @@ impl TaskCoordinator {
             if task_cancelled || is_cancelled() {
                 task_cancelled = true;
                 for step in &plan.steps {
-                    if results.contains_key(&step.id) { continue; }
-                    results.insert(step.id.clone(), AgentStepResult {
+                    if results.contains_key(&step.id) {
+                        continue;
+                    }
+                    results.insert(
+                        step.id.clone(),
+                        AgentStepResult {
+                            step_id: step.id.clone(),
+                            agent_id: step.agent_id.clone(),
+                            status: AgentStepStatus::Cancelled,
+                            attempts: 0,
+                            output: String::new(),
+                            error: Some("تم إلغاء المهمة قبل بدء هذه الخطوة.".to_owned()),
+                        },
+                    );
+                    on_event(ExecutionEvent::StepCancelled {
                         step_id: step.id.clone(),
                         agent_id: step.agent_id.clone(),
-                        status: AgentStepStatus::Cancelled,
-                        attempts: 0,
-                        output: String::new(),
-                        error: Some("تم إلغاء المهمة قبل بدء هذه الخطوة.".to_owned()),
-                    });
-                    on_event(ExecutionEvent::StepCancelled {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(),
                     });
                 }
                 break;
@@ -481,41 +694,58 @@ impl TaskCoordinator {
 
             let mut progressed = false;
             for step in &plan.steps {
-                if results.contains_key(&step.id) { continue; }
+                if results.contains_key(&step.id) {
+                    continue;
+                }
 
                 let failed_dependency = step.depends_on.iter().find_map(|dependency_id| {
-                    results.get(dependency_id).filter(|result| {
-                        result.status != AgentStepStatus::Succeeded
-                    }).map(|result| (dependency_id, result.status))
+                    results
+                        .get(dependency_id)
+                        .filter(|result| result.status != AgentStepStatus::Succeeded)
+                        .map(|result| (dependency_id, result.status))
                 });
                 if let Some((dependency_id, dependency_status)) = failed_dependency {
                     let reason = format!(
                         "تم تخطي الخطوة بسبب عدم اكتمال الاعتماد {dependency_id} ({dependency_status:?})."
                     );
-                    results.insert(step.id.clone(), AgentStepResult {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(),
-                        status: AgentStepStatus::Skipped, attempts: 0,
-                        output: String::new(), error: Some(reason.clone()),
-                    });
+                    results.insert(
+                        step.id.clone(),
+                        AgentStepResult {
+                            step_id: step.id.clone(),
+                            agent_id: step.agent_id.clone(),
+                            status: AgentStepStatus::Skipped,
+                            attempts: 0,
+                            output: String::new(),
+                            error: Some(reason.clone()),
+                        },
+                    );
                     on_event(ExecutionEvent::StepSkipped {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(), reason,
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
+                        reason,
                     });
                     progressed = true;
                     continue;
                 }
 
                 if !step.depends_on.iter().all(|id| {
-                    results.get(id).is_some_and(|result| result.status == AgentStepStatus::Succeeded)
+                    results
+                        .get(id)
+                        .is_some_and(|result| result.status == AgentStepStatus::Succeeded)
                 }) {
                     continue;
                 }
 
-                let dependencies = step.depends_on.iter().filter_map(|id| results.get(id))
+                let dependencies = step
+                    .depends_on
+                    .iter()
+                    .filter_map(|id| results.get(id))
                     .map(|result| DependencyOutput {
                         step_id: result.step_id.clone(),
                         agent_id: result.agent_id.clone(),
                         output: truncate_chars(&result.output, MAX_DEPENDENCY_OUTPUT_CHARS),
-                    }).collect::<Vec<_>>();
+                    })
+                    .collect::<Vec<_>>();
 
                 let mut final_attempt = 0;
                 let mut final_output = String::new();
@@ -531,13 +761,16 @@ impl TaskCoordinator {
                     }
                     final_attempt = attempt;
                     on_event(ExecutionEvent::StepStarted {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(), attempt,
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
+                        attempt,
                     });
-                    let step_output_limit = if step.agent_id == "file_operator" && allow_tool_proposals {
-                        MAX_TOOL_PROPOSAL_OUTPUT_CHARS.min(MAX_STEP_OUTPUT_CHARS)
-                    } else {
-                        max_output_chars
-                    };
+                    let step_output_limit =
+                        if step.agent_id == "file_operator" && allow_tool_proposals {
+                            MAX_TOOL_PROPOSAL_OUTPUT_CHARS.min(MAX_STEP_OUTPUT_CHARS)
+                        } else {
+                            max_output_chars
+                        };
                     let request = AgentExecutionRequest {
                         task_id: plan.id.clone(),
                         step_id: step.id.clone(),
@@ -570,7 +803,9 @@ impl TaskCoordinator {
                             final_error = None;
                             break;
                         }
-                        Err(error) if error.kind == AgentRunErrorKind::Cancelled || is_cancelled() => {
+                        Err(error)
+                            if error.kind == AgentRunErrorKind::Cancelled || is_cancelled() =>
+                        {
                             task_cancelled = true;
                             final_status = AgentStepStatus::Cancelled;
                             final_error = Some(error.message);
@@ -578,10 +813,13 @@ impl TaskCoordinator {
                         }
                         Err(error) => {
                             final_error = Some(error.message.clone());
-                            if error.kind == AgentRunErrorKind::Retryable && attempt < max_attempts {
+                            if error.kind == AgentRunErrorKind::Retryable && attempt < max_attempts
+                            {
                                 on_event(ExecutionEvent::StepRetry {
-                                    step_id: step.id.clone(), agent_id: step.agent_id.clone(),
-                                    attempt, message: error.message,
+                                    step_id: step.id.clone(),
+                                    agent_id: step.agent_id.clone(),
+                                    attempt,
+                                    message: error.message,
                                 });
                                 continue;
                             }
@@ -606,20 +844,29 @@ impl TaskCoordinator {
                     // model-generated proposal to leak into a later verifier
                     // prompt or become an implicit side effect.
                     final_status = AgentStepStatus::Failed;
-                    final_error = Some("انتهى حد الإجراءات المسموح به لهذه الرسالة؛ لم يُنفذ اقتراح إضافي.".to_owned());
+                    final_error = Some(
+                        "انتهى حد الإجراءات المسموح به لهذه الرسالة؛ لم يُنفذ اقتراح إضافي."
+                            .to_owned(),
+                    );
                     final_output.clear();
                 }
                 match final_status {
                     AgentStepStatus::Succeeded => on_event(ExecutionEvent::StepSucceeded {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(), attempts: final_attempt,
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
+                        attempts: final_attempt,
                     }),
                     AgentStepStatus::Failed => on_event(ExecutionEvent::StepFailed {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(),
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
                         attempts: final_attempt,
-                        message: final_error.clone().unwrap_or_else(|| "فشلت الخطوة دون تفاصيل إضافية.".to_owned()),
+                        message: final_error
+                            .clone()
+                            .unwrap_or_else(|| "فشلت الخطوة دون تفاصيل إضافية.".to_owned()),
                     }),
                     AgentStepStatus::Cancelled => on_event(ExecutionEvent::StepCancelled {
-                        step_id: step.id.clone(), agent_id: step.agent_id.clone(),
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
                     }),
                     AgentStepStatus::Skipped => unreachable!("a running step cannot be skipped"),
                 }
@@ -627,18 +874,30 @@ impl TaskCoordinator {
                     && action_specialist
                     && contains_tool_marker
                     && allow_tool_proposals;
-                results.insert(step.id.clone(), AgentStepResult {
-                    step_id: step.id.clone(), agent_id: step.agent_id.clone(),
-                    status: final_status, attempts: final_attempt,
-                    output: final_output, error: final_error,
-                });
+                results.insert(
+                    step.id.clone(),
+                    AgentStepResult {
+                        step_id: step.id.clone(),
+                        agent_id: step.agent_id.clone(),
+                        status: final_status,
+                        attempts: final_attempt,
+                        output: final_output,
+                        error: final_error,
+                    },
+                );
                 if final_status == AgentStepStatus::Succeeded {
-                    let checkpoint_results = plan.steps.iter()
+                    let checkpoint_results = plan
+                        .steps
+                        .iter()
                         .filter_map(|planned| results.get(&planned.id))
-                        .filter(|result| result.status == AgentStepStatus::Succeeded && result.error.is_none())
+                        .filter(|result| {
+                            result.status == AgentStepStatus::Succeeded && result.error.is_none()
+                        })
                         .cloned()
                         .collect::<Vec<_>>();
-                    on_event(ExecutionEvent::ProgressCheckpoint { results: checkpoint_results });
+                    on_event(ExecutionEvent::ProgressCheckpoint {
+                        results: checkpoint_results,
+                    });
                 }
                 progressed = true;
 
@@ -646,11 +905,17 @@ impl TaskCoordinator {
                     awaiting_tool_approval = true;
                     break;
                 }
-                if task_cancelled { break; }
+                if task_cancelled {
+                    break;
+                }
             }
 
-            if task_cancelled { continue; }
-            if awaiting_tool_approval { break; }
+            if task_cancelled {
+                continue;
+            }
+            if awaiting_tool_approval {
+                break;
+            }
             if !progressed {
                 // The DAG validator should make this unreachable. Keep a
                 // defensive failure instead of spinning if the state changes.
@@ -658,10 +923,20 @@ impl TaskCoordinator {
             }
         }
 
-        let mut ordered_results = plan.steps.iter().filter_map(|step| results.remove(&step.id))
+        let mut ordered_results = plan
+            .steps
+            .iter()
+            .filter_map(|step| results.remove(&step.id))
             .collect::<Vec<_>>();
-        let succeeded = ordered_results.iter().filter(|result| result.status == AgentStepStatus::Succeeded).count();
-        let status = if task_cancelled || ordered_results.iter().any(|result| result.status == AgentStepStatus::Cancelled) {
+        let succeeded = ordered_results
+            .iter()
+            .filter(|result| result.status == AgentStepStatus::Succeeded)
+            .count();
+        let status = if task_cancelled
+            || ordered_results
+                .iter()
+                .any(|result| result.status == AgentStepStatus::Cancelled)
+        {
             TaskExecutionStatus::Cancelled
         } else if awaiting_tool_approval {
             TaskExecutionStatus::AwaitingToolApproval
@@ -675,7 +950,10 @@ impl TaskCoordinator {
         let final_output = choose_final_output(&ordered_results);
         on_event(ExecutionEvent::TaskFinished { status });
         Ok(TaskExecutionReport {
-            task_id: plan.id.clone(), status, step_results: std::mem::take(&mut ordered_results), final_output,
+            task_id: plan.id.clone(),
+            status,
+            step_results: std::mem::take(&mut ordered_results),
+            final_output,
         })
     }
 }
@@ -713,17 +991,24 @@ pub fn agent_system_instructions(agent_id: &str) -> &'static str {
 
 fn choose_final_output(results: &[AgentStepResult]) -> String {
     if let Some(verifier) = results.iter().rev().find(|result| {
-        result.agent_id == "verifier" && result.status == AgentStepStatus::Succeeded && !result.output.is_empty()
+        result.agent_id == "verifier"
+            && result.status == AgentStepStatus::Succeeded
+            && !result.output.is_empty()
     }) {
         return verifier.output.clone();
     }
-    let successful = results.iter().filter(|result| {
-        result.status == AgentStepStatus::Succeeded && !result.output.is_empty()
-    }).collect::<Vec<_>>();
-    if successful.len() == 1 { return successful[0].output.clone(); }
-    successful.iter().map(|result| {
-        format!("### {}\n{}", result.agent_id, result.output)
-    }).collect::<Vec<_>>().join("\n\n")
+    let successful = results
+        .iter()
+        .filter(|result| result.status == AgentStepStatus::Succeeded && !result.output.is_empty())
+        .collect::<Vec<_>>();
+    if successful.len() == 1 {
+        return successful[0].output.clone();
+    }
+    successful
+        .iter()
+        .map(|result| format!("### {}\n{}", result.agent_id, result.output))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn truncate_chars(value: &str, limit: usize) -> String {
@@ -756,18 +1041,28 @@ mod tests {
             is_cancelled: &dyn Fn() -> bool,
             _on_delta: &mut dyn FnMut(&str),
         ) -> Result<String, AgentRunError> {
-            if is_cancelled() { return Err(AgentRunError::cancelled()); }
+            if is_cancelled() {
+                return Err(AgentRunError::cancelled());
+            }
             let count = self.calls.entry(request.step_id.clone()).or_default();
             *count += 1;
             if self.failures.get(&request.step_id).copied().unwrap_or(0) >= *count {
                 return Err(AgentRunError::retryable("temporary fake failure"));
             }
-            Ok(self.outputs.get(&request.step_id).cloned().unwrap_or_else(|| format!("output:{}", request.step_id)))
+            Ok(self
+                .outputs
+                .get(&request.step_id)
+                .cloned()
+                .unwrap_or_else(|| format!("output:{}", request.step_id)))
         }
     }
 
     fn build_two_step_plan() -> TaskPlan {
-        AgentRouter::built_in().unwrap().build_plan("task-exec", "راجع الكود البرمجي وتحقق من الاختبارات").unwrap().plan
+        AgentRouter::built_in()
+            .unwrap()
+            .build_plan("task-exec", "راجع الكود البرمجي وتحقق من الاختبارات")
+            .unwrap()
+            .plan
     }
 
     fn succeeded_tool_step(agent_id: &str, raw_call: &str) -> AgentStepResult {
@@ -807,8 +1102,10 @@ mod tests {
     #[test]
     fn extracts_only_role_scoped_exact_tool_proposals() {
         let output = r#"<leo_tool_call>{"version":1,"id":"call_1","name":"email.compose","arguments":{"to":"a@example.com","subject":"Hello","body":"Hi"}}</leo_tool_call>"#;
-        let proposal = extract_agent_tool_proposal(&[succeeded_tool_step("communications", output)])
-            .unwrap().unwrap();
+        let proposal =
+            extract_agent_tool_proposal(&[succeeded_tool_step("communications", output)])
+                .unwrap()
+                .unwrap();
         assert_eq!(proposal.agent_id, "communications");
         assert_eq!(proposal.raw_call, output);
     }
@@ -818,7 +1115,10 @@ mod tests {
         let output = r#"<leo_tool_call>{"version":1,"id":"call_1","name":"app.launch","arguments":{"target":"calculator"}}</leo_tool_call>"#;
         let error = extract_agent_tool_proposal(&[succeeded_tool_step("communications", output)])
             .unwrap_err();
-        assert!(matches!(error, AgentToolProposalError::UnsupportedTool { .. }));
+        assert!(matches!(
+            error,
+            AgentToolProposalError::UnsupportedTool { .. }
+        ));
     }
 
     #[test]
@@ -827,7 +1127,10 @@ mod tests {
         let mut failed = succeeded_tool_step("communications", output);
         failed.status = AgentStepStatus::Failed;
         let non_action = succeeded_tool_step("researcher", output);
-        assert_eq!(extract_agent_tool_proposal(&[failed, non_action]).unwrap(), None);
+        assert_eq!(
+            extract_agent_tool_proposal(&[failed, non_action]).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -849,24 +1152,25 @@ mod tests {
         );
     }
 
-
-
     #[test]
     fn file_operator_can_propose_only_a_bounded_single_workspace_text_file() {
         let output = r##"<leo_tool_call>{"version":1,"id":"write_1","name":"workspace.write_file","arguments":{"relative_path":"notes.md","content":"# Notes\nHello"}}</leo_tool_call>"##;
         let proposal = extract_agent_tool_proposal(&[succeeded_tool_step("file_operator", output)])
-            .unwrap().unwrap();
+            .unwrap()
+            .unwrap();
         assert_eq!(proposal.tool_name, "workspace.write_file");
         assert_eq!(proposal.agent_id, "file_operator");
     }
 
     #[test]
     fn file_operator_workspace_proposal_rejects_traversal_reserved_and_oversized_values() {
-        let make = |relative_path: &str, content: &str| format!(
-            r#"<leo_tool_call>{{"version":1,"id":"write_2","name":"workspace.write_file","arguments":{{"relative_path":{},"content":{}}}}}</leo_tool_call>"#,
-            serde_json::to_string(relative_path).unwrap(),
-            serde_json::to_string(content).unwrap(),
-        );
+        let make = |relative_path: &str, content: &str| {
+            format!(
+                r#"<leo_tool_call>{{"version":1,"id":"write_2","name":"workspace.write_file","arguments":{{"relative_path":{},"content":{}}}}}</leo_tool_call>"#,
+                serde_json::to_string(relative_path).unwrap(),
+                serde_json::to_string(content).unwrap(),
+            )
+        };
         let cases = vec![
             ("../outside.txt".to_owned(), "text".to_owned()),
             ("nested/file.txt".to_owned(), "text".to_owned()),
@@ -877,10 +1181,13 @@ mod tests {
         ];
         for (path, content) in cases {
             let output = make(&path, &content);
-            assert!(matches!(
-                extract_agent_tool_proposal(&[succeeded_tool_step("file_operator", &output)]),
-                Err(AgentToolProposalError::MalformedEnvelope { .. })
-            ), "unsafe proposal was accepted: {path}");
+            assert!(
+                matches!(
+                    extract_agent_tool_proposal(&[succeeded_tool_step("file_operator", &output)]),
+                    Err(AgentToolProposalError::MalformedEnvelope { .. })
+                ),
+                "unsafe proposal was accepted: {path}"
+            );
         }
     }
 
@@ -936,15 +1243,28 @@ mod tests {
         let plan = build_tool_continuation_plan();
         let tool_call = r#"<leo_tool_call>{"version":1,"id":"open_1","name":"app.launch","arguments":{"target":"camera"}}</leo_tool_call>"#;
         let mut executor = FakeExecutor::default();
-        executor.outputs.insert("device".to_owned(), tool_call.to_owned());
-        executor.outputs.insert("writer".to_owned(), "تم تسليم طلب فتح التطبيق إلى النظام.".to_owned());
-        executor.outputs.insert("verify".to_owned(), "تمت مراجعة النتيجة.".to_owned());
+        executor
+            .outputs
+            .insert("device".to_owned(), tool_call.to_owned());
+        executor.outputs.insert(
+            "writer".to_owned(),
+            "تم تسليم طلب فتح التطبيق إلى النظام.".to_owned(),
+        );
+        executor
+            .outputs
+            .insert("verify".to_owned(), "تمت مراجعة النتيجة.".to_owned());
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
 
-        let first = coordinator.execute(
-            &plan, "سياق المهمة", &mut executor, ExecutionOptions::default(),
-            &|| false, &mut |_| {},
-        ).unwrap();
+        let first = coordinator
+            .execute(
+                &plan,
+                "سياق المهمة",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(first.status, TaskExecutionStatus::AwaitingToolApproval);
         assert_eq!(first.step_results.len(), 2);
         assert_eq!(executor.calls.get("plan"), Some(&1));
@@ -952,12 +1272,23 @@ mod tests {
         assert_eq!(executor.calls.get("writer"), None);
 
         let mut resumed_results = first.step_results.clone();
-        let action = resumed_results.iter_mut().find(|result| result.step_id == "device").unwrap();
+        let action = resumed_results
+            .iter_mut()
+            .find(|result| result.step_id == "device")
+            .unwrap();
         action.output = "نتيجة أداة غير موثوقة: تم فتح التطبيق".to_owned();
-        let second = coordinator.execute_with_initial_results(
-            &plan, "سياق المهمة مع نتيجة الأداة", resumed_results.clone(), true,
-            &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {},
-        ).unwrap();
+        let second = coordinator
+            .execute_with_initial_results(
+                &plan,
+                "سياق المهمة مع نتيجة الأداة",
+                resumed_results.clone(),
+                true,
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(second.status, TaskExecutionStatus::Completed);
         assert_eq!(executor.calls.get("plan"), Some(&1));
         assert_eq!(executor.calls.get("device"), Some(&1));
@@ -973,63 +1304,119 @@ mod tests {
             state: leo_shared::TaskState::Planned,
             steps: vec![
                 leo_shared::TaskStep {
-                    id: "plan".to_owned(), objective: "خطط".to_owned(),
-                    agent_id: "planner".to_owned(), depends_on: vec![], required_capabilities: vec![],
+                    id: "plan".to_owned(),
+                    objective: "خطط".to_owned(),
+                    agent_id: "planner".to_owned(),
+                    depends_on: vec![],
+                    required_capabilities: vec![],
                 },
                 leo_shared::TaskStep {
-                    id: "device".to_owned(), objective: "افتح التطبيق".to_owned(),
-                    agent_id: "device_operator".to_owned(), depends_on: vec!["plan".to_owned()], required_capabilities: vec![],
+                    id: "device".to_owned(),
+                    objective: "افتح التطبيق".to_owned(),
+                    agent_id: "device_operator".to_owned(),
+                    depends_on: vec!["plan".to_owned()],
+                    required_capabilities: vec![],
                 },
                 leo_shared::TaskStep {
-                    id: "communications".to_owned(), objective: "افتح لوحة الاتصال".to_owned(),
-                    agent_id: "communications".to_owned(), depends_on: vec!["device".to_owned()], required_capabilities: vec![],
+                    id: "communications".to_owned(),
+                    objective: "افتح لوحة الاتصال".to_owned(),
+                    agent_id: "communications".to_owned(),
+                    depends_on: vec!["device".to_owned()],
+                    required_capabilities: vec![],
                 },
                 leo_shared::TaskStep {
-                    id: "writer".to_owned(), objective: "لخص النتيجة".to_owned(),
-                    agent_id: "writer".to_owned(), depends_on: vec!["communications".to_owned()], required_capabilities: vec![],
+                    id: "writer".to_owned(),
+                    objective: "لخص النتيجة".to_owned(),
+                    agent_id: "writer".to_owned(),
+                    depends_on: vec!["communications".to_owned()],
+                    required_capabilities: vec![],
                 },
                 leo_shared::TaskStep {
-                    id: "verify".to_owned(), objective: "تحقق من الملخص".to_owned(),
-                    agent_id: "verifier".to_owned(), depends_on: vec!["writer".to_owned()], required_capabilities: vec![],
+                    id: "verify".to_owned(),
+                    objective: "تحقق من الملخص".to_owned(),
+                    agent_id: "verifier".to_owned(),
+                    depends_on: vec!["writer".to_owned()],
+                    required_capabilities: vec![],
                 },
             ],
         };
         let open_app = r#"<leo_tool_call>{"version":1,"id":"open_1","name":"app.launch","arguments":{"target":"camera"}}</leo_tool_call>"#;
         let dial = r#"<leo_tool_call>{"version":1,"id":"dial_1","name":"phone.dial","arguments":{"number":"000"}}</leo_tool_call>"#;
         let mut executor = FakeExecutor::default();
-        executor.outputs.insert("device".to_owned(), open_app.to_owned());
-        executor.outputs.insert("communications".to_owned(), dial.to_owned());
-        executor.outputs.insert("writer".to_owned(), "تم تسليم لوحة الاتصال إلى النظام.".to_owned());
-        executor.outputs.insert("verify".to_owned(), "اكتملت المراجعة.".to_owned());
+        executor
+            .outputs
+            .insert("device".to_owned(), open_app.to_owned());
+        executor
+            .outputs
+            .insert("communications".to_owned(), dial.to_owned());
+        executor.outputs.insert(
+            "writer".to_owned(),
+            "تم تسليم لوحة الاتصال إلى النظام.".to_owned(),
+        );
+        executor
+            .outputs
+            .insert("verify".to_owned(), "اكتملت المراجعة.".to_owned());
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
 
-        let first = coordinator.execute(
-            &plan, "سياق المهمة", &mut executor, ExecutionOptions::default(),
-            &|| false, &mut |_| {},
-        ).unwrap();
+        let first = coordinator
+            .execute(
+                &plan,
+                "سياق المهمة",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(first.status, TaskExecutionStatus::AwaitingToolApproval);
         assert_eq!(first.step_results.len(), 2);
         let mut first_checkpoint = first.step_results;
-        first_checkpoint.iter_mut().find(|result| result.step_id == "device").unwrap().output =
-            "نتيجة غير موثوقة: تم فتح التطبيق".to_owned();
+        first_checkpoint
+            .iter_mut()
+            .find(|result| result.step_id == "device")
+            .unwrap()
+            .output = "نتيجة غير موثوقة: تم فتح التطبيق".to_owned();
 
-        let second = coordinator.execute_with_initial_results(
-            &plan, "السياق بعد الإجراء الأول", first_checkpoint, true,
-            &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {},
-        ).unwrap();
+        let second = coordinator
+            .execute_with_initial_results(
+                &plan,
+                "السياق بعد الإجراء الأول",
+                first_checkpoint,
+                true,
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(second.status, TaskExecutionStatus::AwaitingToolApproval);
         assert_eq!(second.step_results.len(), 3);
         let mut second_checkpoint = second.step_results;
-        second_checkpoint.iter_mut().find(|result| result.step_id == "communications").unwrap().output =
-            "نتيجة غير موثوقة: فتح لوحة الاتصال".to_owned();
+        second_checkpoint
+            .iter_mut()
+            .find(|result| result.step_id == "communications")
+            .unwrap()
+            .output = "نتيجة غير موثوقة: فتح لوحة الاتصال".to_owned();
 
-        let third = coordinator.execute_with_initial_results(
-            &plan, "السياق بعد الإجراءين", second_checkpoint, true,
-            &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {},
-        ).unwrap();
+        let third = coordinator
+            .execute_with_initial_results(
+                &plan,
+                "السياق بعد الإجراءين",
+                second_checkpoint,
+                true,
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(third.status, TaskExecutionStatus::Completed);
         for step_id in ["plan", "device", "communications", "writer", "verify"] {
-            assert_eq!(executor.calls.get(step_id), Some(&1), "step {step_id} ran more than once");
+            assert_eq!(
+                executor.calls.get(step_id),
+                Some(&1),
+                "step {step_id} ran more than once"
+            );
         }
     }
 
@@ -1047,10 +1434,19 @@ mod tests {
         };
         let mut executor = FakeExecutor::default();
         let result = coordinator.execute_with_initial_results(
-            &plan, "", vec![invalid], true, &mut executor,
-            ExecutionOptions::default(), &|| false, &mut |_| {},
+            &plan,
+            "",
+            vec![invalid],
+            true,
+            &mut executor,
+            ExecutionOptions::default(),
+            &|| false,
+            &mut |_| {},
         );
-        assert!(matches!(result, Err(PlanValidationError::InvalidInitialResult(_))));
+        assert!(matches!(
+            result,
+            Err(PlanValidationError::InvalidInitialResult(_))
+        ));
     }
 
     #[test]
@@ -1069,10 +1465,18 @@ mod tests {
         };
         let mut executor = FakeExecutor::default();
         let result = coordinator.execute_with_initial_results(
-            &plan, "", vec![forged], true, &mut executor,
-            ExecutionOptions::default(), &|| false, &mut |_| {},
+            &plan,
+            "",
+            vec![forged],
+            true,
+            &mut executor,
+            ExecutionOptions::default(),
+            &|| false,
+            &mut |_| {},
         );
-        assert!(matches!(result, Err(PlanValidationError::InvalidInitialResult(step)) if step == "writer"));
+        assert!(
+            matches!(result, Err(PlanValidationError::InvalidInitialResult(step)) if step == "writer")
+        );
         assert!(executor.calls.is_empty());
     }
 
@@ -1081,14 +1485,28 @@ mod tests {
         let plan = build_tool_continuation_plan();
         let tool_call = r#"<leo_tool_call>{"version":1,"id":"open_1","name":"app.launch","arguments":{"target":"camera"}}</leo_tool_call>"#;
         let mut executor = FakeExecutor::default();
-        executor.outputs.insert("device".to_owned(), tool_call.to_owned());
+        executor
+            .outputs
+            .insert("device".to_owned(), tool_call.to_owned());
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute_with_initial_results(
-            &plan, "", Vec::new(), false, &mut executor,
-            ExecutionOptions::default(), &|| false, &mut |_| {},
-        ).unwrap();
+        let report = coordinator
+            .execute_with_initial_results(
+                &plan,
+                "",
+                Vec::new(),
+                false,
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_ne!(report.status, TaskExecutionStatus::AwaitingToolApproval);
-        let action = report.step_results.iter().find(|result| result.step_id == "device").unwrap();
+        let action = report
+            .step_results
+            .iter()
+            .find(|result| result.step_id == "device")
+            .unwrap();
         assert_eq!(action.status, AgentStepStatus::Failed);
         assert!(!action.output.contains("<leo_tool_call>"));
     }
@@ -1098,21 +1516,59 @@ mod tests {
         let mut executor = FakeExecutor::default();
         executor.failures.insert("specialist_0".to_owned(), 1);
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(&build_two_step_plan(), "", &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {}).unwrap();
+        let report = coordinator
+            .execute(
+                &build_two_step_plan(),
+                "",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(report.status, TaskExecutionStatus::Completed);
         assert_eq!(executor.calls.get("specialist_0"), Some(&2));
-        assert_eq!(report.step_results.iter().find(|result| result.step_id == "specialist_0").unwrap().attempts, 2);
+        assert_eq!(
+            report
+                .step_results
+                .iter()
+                .find(|result| result.step_id == "specialist_0")
+                .unwrap()
+                .attempts,
+            2
+        );
     }
 
     #[test]
     fn failed_dependency_skips_verifier_instead_of_using_missing_output() {
         let mut executor = FakeExecutor::default();
         executor.failures.insert("specialist_0".to_owned(), 9);
-        let plan = AgentRouter::built_in().unwrap().build_plan("task-fail", "اكتب كود برمجي ثم راجعه").unwrap().plan;
+        let plan = AgentRouter::built_in()
+            .unwrap()
+            .build_plan("task-fail", "اكتب كود برمجي ثم راجعه")
+            .unwrap()
+            .plan;
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(&plan, "", &mut executor, ExecutionOptions { max_attempts: 1, ..Default::default() }, &|| false, &mut |_| {}).unwrap();
-        assert!(report.step_results.iter().any(|result| result.status == AgentStepStatus::Failed));
-        assert!(report.step_results.iter().any(|result| result.agent_id == "verifier" && result.status == AgentStepStatus::Skipped));
+        let report = coordinator
+            .execute(
+                &plan,
+                "",
+                &mut executor,
+                ExecutionOptions {
+                    max_attempts: 1,
+                    ..Default::default()
+                },
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
+        assert!(report
+            .step_results
+            .iter()
+            .any(|result| result.status == AgentStepStatus::Failed));
+        assert!(report.step_results.iter().any(
+            |result| result.agent_id == "verifier" && result.status == AgentStepStatus::Skipped
+        ));
         assert_eq!(report.status, TaskExecutionStatus::PartiallyCompleted);
     }
 
@@ -1137,12 +1593,26 @@ mod tests {
         let plan = build_two_step_plan();
         let mut executor = ExecutorCancelledWithoutToken { calls: 0 };
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(
-            &plan, "", &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {},
-        ).unwrap();
+        let report = coordinator
+            .execute(
+                &plan,
+                "",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(executor.calls, 1);
         assert_eq!(report.status, TaskExecutionStatus::Cancelled);
-        assert!(report.step_results.iter().filter(|result| result.status == AgentStepStatus::Cancelled).count() >= 1);
+        assert!(
+            report
+                .step_results
+                .iter()
+                .filter(|result| result.status == AgentStepStatus::Cancelled)
+                .count()
+                >= 1
+        );
     }
 
     #[test]
@@ -1150,34 +1620,83 @@ mod tests {
         let mut executor = FakeExecutor::default();
         let cancelled = std::cell::Cell::new(false);
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(
-            &build_two_step_plan(), "", &mut executor, ExecutionOptions::default(),
-            &|| cancelled.get(),
-            &mut |event| if matches!(event, ExecutionEvent::StepSucceeded { .. }) { cancelled.set(true); },
-        ).unwrap();
+        let report = coordinator
+            .execute(
+                &build_two_step_plan(),
+                "",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| cancelled.get(),
+                &mut |event| {
+                    if matches!(event, ExecutionEvent::StepSucceeded { .. }) {
+                        cancelled.set(true);
+                    }
+                },
+            )
+            .unwrap();
         assert_eq!(report.status, TaskExecutionStatus::Cancelled);
-        assert!(report.step_results.iter().any(|result| result.status == AgentStepStatus::Cancelled));
+        assert!(report
+            .step_results
+            .iter()
+            .any(|result| result.status == AgentStepStatus::Cancelled));
     }
 
     #[test]
     fn independent_branch_can_finish_after_another_branch_fails() {
         let mut executor = FakeExecutor::default();
         executor.failures.insert("specialist_0".to_owned(), 9);
-        let plan = AgentRouter::built_in().unwrap().build_plan("task-branch", "اكتب نصاً وحلل بيانات CSV").unwrap().plan;
+        let plan = AgentRouter::built_in()
+            .unwrap()
+            .build_plan("task-branch", "اكتب نصاً وحلل بيانات CSV")
+            .unwrap()
+            .plan;
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(&plan, "", &mut executor, ExecutionOptions { max_attempts: 1, ..Default::default() }, &|| false, &mut |_| {}).unwrap();
-        assert!(report.step_results.iter().any(|result| result.status == AgentStepStatus::Succeeded));
+        let report = coordinator
+            .execute(
+                &plan,
+                "",
+                &mut executor,
+                ExecutionOptions {
+                    max_attempts: 1,
+                    ..Default::default()
+                },
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
+        assert!(report
+            .step_results
+            .iter()
+            .any(|result| result.status == AgentStepStatus::Succeeded));
         assert_eq!(report.status, TaskExecutionStatus::PartiallyCompleted);
     }
 
     #[test]
     fn dependency_context_and_agent_outputs_are_bounded() {
-        let plan = AgentRouter::built_in().unwrap().build_plan("task-bounds", "أنشئ كوداً ثم راجعه").unwrap().plan;
+        let plan = AgentRouter::built_in()
+            .unwrap()
+            .build_plan("task-bounds", "أنشئ كوداً ثم راجعه")
+            .unwrap()
+            .plan;
         let mut executor = FakeExecutor::default();
-        executor.outputs.insert("specialist_0".to_owned(), "x".repeat(30_000));
+        executor
+            .outputs
+            .insert("specialist_0".to_owned(), "x".repeat(30_000));
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(&plan, "", &mut executor, ExecutionOptions::default(), &|| false, &mut |_| {}).unwrap();
-        assert!(report.step_results.iter().all(|result| result.output.chars().count() <= MAX_STEP_OUTPUT_CHARS + 100));
+        let report = coordinator
+            .execute(
+                &plan,
+                "",
+                &mut executor,
+                ExecutionOptions::default(),
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
+        assert!(report
+            .step_results
+            .iter()
+            .all(|result| result.output.chars().count() <= MAX_STEP_OUTPUT_CHARS + 100));
     }
 
     #[test]
@@ -1186,8 +1705,23 @@ mod tests {
         let mut executor = FakeExecutor::default();
         executor.failures.insert("specialist_0".to_owned(), 2);
         let coordinator = TaskCoordinator::new(AgentCatalog::built_in().unwrap());
-        let report = coordinator.execute(&plan, "", &mut executor, ExecutionOptions { max_attempts: 255, max_step_output_chars: usize::MAX }, &|| false, &mut |_| {}).unwrap();
+        let report = coordinator
+            .execute(
+                &plan,
+                "",
+                &mut executor,
+                ExecutionOptions {
+                    max_attempts: 255,
+                    max_step_output_chars: usize::MAX,
+                },
+                &|| false,
+                &mut |_| {},
+            )
+            .unwrap();
         assert_eq!(executor.calls.get("specialist_0"), Some(&3));
-        assert!(report.step_results.iter().all(|result| result.output.chars().count() <= MAX_STEP_OUTPUT_CHARS + 100));
+        assert!(report
+            .step_results
+            .iter()
+            .all(|result| result.output.chars().count() <= MAX_STEP_OUTPUT_CHARS + 100));
     }
 }

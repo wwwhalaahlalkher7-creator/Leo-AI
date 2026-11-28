@@ -4,9 +4,9 @@
 //! model paths, and verifies file integrity. Platform adapters own inference.
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fmt;
-use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{BufReader, Read};
 use std::path::{Component, Path, PathBuf};
@@ -74,8 +74,16 @@ pub enum ModelCatalogError {
     UnsafeRelativePath(String),
     InvalidModelFileName(String),
     EmptyFile(String),
-    FileSizeMismatch { path: String, expected: u64, actual: u64 },
-    ChecksumMismatch { path: String, expected: String, actual: String },
+    FileSizeMismatch {
+        path: String,
+        expected: u64,
+        actual: u64,
+    },
+    ChecksumMismatch {
+        path: String,
+        expected: String,
+        actual: String,
+    },
     InvalidContextLength(String),
     InvalidSha256(String),
     ModelFileMissing(String),
@@ -104,11 +112,19 @@ impl fmt::Display for ModelCatalogError {
                 write!(formatter, "model file must be a .gguf file: {path}")
             }
             Self::EmptyFile(id) => write!(formatter, "model file size is zero: {id}"),
-            Self::FileSizeMismatch { path, expected, actual } => write!(
+            Self::FileSizeMismatch {
+                path,
+                expected,
+                actual,
+            } => write!(
                 formatter,
                 "model file size mismatch for {path}: expected {expected}, found {actual}"
             ),
-            Self::ChecksumMismatch { path, expected, actual } => write!(
+            Self::ChecksumMismatch {
+                path,
+                expected,
+                actual,
+            } => write!(
                 formatter,
                 "model checksum mismatch for {path}: expected {expected}, found {actual}"
             ),
@@ -147,7 +163,9 @@ impl ModelCatalog {
 
     pub fn validate(&self) -> Result<(), ModelCatalogError> {
         if self.schema_version != MODEL_CATALOG_SCHEMA_VERSION {
-            return Err(ModelCatalogError::UnsupportedSchemaVersion(self.schema_version));
+            return Err(ModelCatalogError::UnsupportedSchemaVersion(
+                self.schema_version,
+            ));
         }
 
         let mut ids = HashSet::with_capacity(self.models.len());
@@ -166,7 +184,9 @@ impl ModelCatalog {
             }
             validate_relative_model_path(&model.relative_path)?;
             if !model.relative_path.to_ascii_lowercase().ends_with(".gguf") {
-                return Err(ModelCatalogError::InvalidModelFileName(model.relative_path.clone()));
+                return Err(ModelCatalogError::InvalidModelFileName(
+                    model.relative_path.clone(),
+                ));
             }
             if model.file_size_bytes == 0 {
                 return Err(ModelCatalogError::EmptyFile(model.id.clone()));
@@ -207,10 +227,14 @@ impl ModelCatalog {
             .map_err(|_| ModelCatalogError::ModelFileMissing(model.relative_path.clone()))?;
 
         if !canonical_candidate.starts_with(&canonical_root) {
-            return Err(ModelCatalogError::ModelPathOutsideRoot(model.relative_path.clone()));
+            return Err(ModelCatalogError::ModelPathOutsideRoot(
+                model.relative_path.clone(),
+            ));
         }
         if !canonical_candidate.is_file() {
-            return Err(ModelCatalogError::ModelFileMissing(model.relative_path.clone()));
+            return Err(ModelCatalogError::ModelFileMissing(
+                model.relative_path.clone(),
+            ));
         }
         Ok(canonical_candidate)
     }
@@ -250,7 +274,9 @@ fn validate_relative_model_path(path: &str) -> Result<(), ModelCatalogError> {
         || path.contains('\\')
         || path.contains(':')
         || parsed.is_absolute()
-        || parsed.components().any(|component| !matches!(component, Component::Normal(_)))
+        || parsed
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_)))
     {
         return Err(ModelCatalogError::UnsafeRelativePath(path.to_owned()));
     }
@@ -276,8 +302,7 @@ pub fn verify_file_size(path: &Path, expected_size: u64) -> Result<(), ModelCata
 /// into memory. This is intentionally used before a multi-gigabyte GGUF file
 /// is handed to the native loader.
 pub fn sha256_file(path: &Path) -> Result<String, ModelCatalogError> {
-    let file = File::open(path)
-        .map_err(|error| ModelCatalogError::Io(error.to_string()))?;
+    let file = File::open(path).map_err(|error| ModelCatalogError::Io(error.to_string()))?;
     let mut reader = BufReader::with_capacity(1024 * 1024, file);
     let mut digest = Sha256::new();
     let mut buffer = [0_u8; 1024 * 1024];
@@ -347,7 +372,10 @@ mod tests {
 
     #[test]
     fn empty_catalogue_has_current_schema() {
-        assert_eq!(ModelCatalog::default().schema_version, MODEL_CATALOG_SCHEMA_VERSION);
+        assert_eq!(
+            ModelCatalog::default().schema_version,
+            MODEL_CATALOG_SCHEMA_VERSION
+        );
         assert!(ModelCatalog::default().models.is_empty());
     }
 
@@ -367,7 +395,10 @@ mod tests {
             schema_version: MODEL_CATALOG_SCHEMA_VERSION,
             models: vec![model("../../private/model.gguf")],
         };
-        assert!(matches!(catalogue.validate(), Err(ModelCatalogError::UnsafeRelativePath(_))));
+        assert!(matches!(
+            catalogue.validate(),
+            Err(ModelCatalogError::UnsafeRelativePath(_))
+        ));
     }
 
     #[test]
@@ -376,7 +407,10 @@ mod tests {
             schema_version: MODEL_CATALOG_SCHEMA_VERSION,
             models: vec![model("/tmp/model.gguf")],
         };
-        assert!(matches!(catalogue.validate(), Err(ModelCatalogError::UnsafeRelativePath(_))));
+        assert!(matches!(
+            catalogue.validate(),
+            Err(ModelCatalogError::UnsafeRelativePath(_))
+        ));
     }
 
     #[test]
@@ -385,7 +419,10 @@ mod tests {
             schema_version: MODEL_CATALOG_SCHEMA_VERSION,
             models: vec![model("models/one.gguf"), model("models/two.gguf")],
         };
-        assert!(matches!(catalogue.validate(), Err(ModelCatalogError::DuplicateId(_))));
+        assert!(matches!(
+            catalogue.validate(),
+            Err(ModelCatalogError::DuplicateId(_))
+        ));
     }
 
     #[test]
@@ -396,7 +433,10 @@ mod tests {
             schema_version: MODEL_CATALOG_SCHEMA_VERSION,
             models: vec![entry],
         };
-        assert!(matches!(catalogue.validate(), Err(ModelCatalogError::InvalidSha256(_))));
+        assert!(matches!(
+            catalogue.validate(),
+            Err(ModelCatalogError::InvalidSha256(_))
+        ));
     }
 
     #[test]
@@ -476,9 +516,14 @@ mod tests {
         fs::write(&model_file, [1_u8, 2, 3]).unwrap();
         let catalogue = ModelCatalog {
             schema_version: MODEL_CATALOG_SCHEMA_VERSION,
-            models: vec![LocalModelEntry { file_size_bytes: 3, ..model("models/small.gguf") }],
+            models: vec![LocalModelEntry {
+                file_size_bytes: 3,
+                ..model("models/small.gguf")
+            }],
         };
-        let resolved = catalogue.resolve_model_path("small-instruct-q4", &root).unwrap();
+        let resolved = catalogue
+            .resolve_model_path("small-instruct-q4", &root)
+            .unwrap();
         assert_eq!(resolved, model_file.canonicalize().unwrap());
         fs::remove_dir_all(root).unwrap();
     }

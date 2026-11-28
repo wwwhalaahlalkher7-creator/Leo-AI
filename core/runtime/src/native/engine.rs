@@ -7,8 +7,7 @@ use std::ffi::{c_char, c_void};
 use std::fmt;
 
 /// C ABI callback used by the native decoder to stream token pieces.
-pub type NativeTokenCallback =
-    unsafe extern "C" fn(*const c_char, usize, u32, *mut c_void) -> i32;
+pub type NativeTokenCallback = unsafe extern "C" fn(*const c_char, usize, u32, *mut c_void) -> i32;
 
 /// One role-aware message passed to the native chat-template formatter.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -367,8 +366,7 @@ mod native_backend {
                     message: if model_loaded && inference_available {
                         "تم تحميل GGUF والتحقق من نجاح توليد نص محلي.".to_owned()
                     } else if model_loaded {
-                        "تم تحميل GGUF وإنشاء سياق CPU. لم يُتحقق من نجاح التوليد بعد."
-                            .to_owned()
+                        "تم تحميل GGUF وإنشاء سياق CPU. لم يُتحقق من نجاح التوليد بعد.".to_owned()
                     } else {
                         "تمت تهيئة llama.cpp؛ لا يوجد نموذج محمّل.".to_owned()
                     },
@@ -594,7 +592,10 @@ mod native_backend {
             // SAFETY: the adapter writes a fixed repr(C) POD snapshot into this
             // initialized buffer and does not retain the pointer.
             if unsafe { (backend.memory_snapshot)(&mut snapshot) } != 1 {
-                return Err(read_last_error(backend, "تعذر قراءة قياسات الذاكرة الأصلية."));
+                return Err(read_last_error(
+                    backend,
+                    "تعذر قراءة قياسات الذاكرة الأصلية.",
+                ));
             }
             Ok(snapshot)
         }) {
@@ -720,11 +721,7 @@ pub fn load_native_model(path: &str, context_tokens: u32, threads: u32) -> Nativ
     all(target_os = "android", target_arch = "aarch64"),
     all(target_os = "windows", target_arch = "x86_64")
 )))]
-pub fn load_native_model(
-    _path: &str,
-    _context_tokens: u32,
-    _threads: u32,
-) -> NativeModelOperation {
+pub fn load_native_model(_path: &str, _context_tokens: u32, _threads: u32) -> NativeModelOperation {
     NativeModelOperation {
         success: false,
         model_loaded: false,
@@ -861,7 +858,11 @@ pub fn clear_native_context_memory() -> NativeMemoryOperation {
 impl fmt::Display for NativeEngineStatus {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.available {
-            write!(formatter, "llama.cpp {}", self.version.as_deref().unwrap_or(""))
+            write!(
+                formatter,
+                "llama.cpp {}",
+                self.version.as_deref().unwrap_or("")
+            )
         } else {
             formatter.write_str(&self.message)
         }

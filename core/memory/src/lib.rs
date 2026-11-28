@@ -9,8 +9,8 @@ use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use base64::Engine as _;
-use hmac::{Hmac, Mac};
 use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
 use leo_shared::{MemoryKind, MemoryRecord};
 use rand::rngs::OsRng;
 use rand::RngCore;
@@ -84,15 +84,30 @@ impl fmt::Display for MemoryStoreError {
             Self::EmptyQuery => write!(formatter, "memory search query cannot be empty"),
             Self::InvalidResultLimit => write!(formatter, "memory search result limit is invalid"),
             Self::RelativeDatabasePath => {
-                write!(formatter, "memory database path must be absolute and app-private")
+                write!(
+                    formatter,
+                    "memory database path must be absolute and app-private"
+                )
             }
-            Self::InvalidEncryptionKey => write!(formatter, "memory encryption key must contain exactly 32 bytes"),
-            Self::EncryptionKeyRequired => write!(formatter, "the encrypted memory database key is unavailable"),
-            Self::EncryptionKeyInvalid => write!(formatter, "memory encryption key is invalid or the database was modified"),
+            Self::InvalidEncryptionKey => write!(
+                formatter,
+                "memory encryption key must contain exactly 32 bytes"
+            ),
+            Self::EncryptionKeyRequired => write!(
+                formatter,
+                "the encrypted memory database key is unavailable"
+            ),
+            Self::EncryptionKeyInvalid => write!(
+                formatter,
+                "memory encryption key is invalid or the database was modified"
+            ),
             Self::DuplicateMemory => write!(formatter, "an equivalent memory already exists"),
             Self::NotFound => write!(formatter, "memory record was not found"),
             Self::UnsupportedSchema(version) => {
-                write!(formatter, "memory database schema {version} is newer than this Leo build")
+                write!(
+                    formatter,
+                    "memory database schema {version} is newer than this Leo build"
+                )
             }
             Self::Storage(message) => write!(formatter, "memory storage error: {message}"),
         }
@@ -135,7 +150,10 @@ impl MemoryStore {
         if !database_path.is_absolute() {
             return Err(MemoryStoreError::RelativeDatabasePath);
         }
-        if let Some(parent) = database_path.parent().filter(|path| !path.as_os_str().is_empty()) {
+        if let Some(parent) = database_path
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+        {
             fs::create_dir_all(parent).map_err(storage_error)?;
         }
         let connection = Connection::open(database_path).map_err(storage_error)?;
@@ -160,16 +178,23 @@ impl MemoryStore {
         if let Some(key) = store.encryption_key {
             store.ensure_encrypted(&key)?;
         } else {
-            let encrypted_rows: i64 = store.connection.query_row(
-                "SELECT COUNT(*) FROM memory_records WHERE encryption_version > 0",
-                [],
-                |row| row.get(0),
-            ).map_err(storage_error)?;
-            let has_key_marker: bool = store.connection.query_row(
-                "SELECT EXISTS(SELECT 1 FROM memory_security WHERE id = 1)",
-                [],
-                |row| row.get::<_, i64>(0),
-            ).map_err(storage_error)? == 1;
+            let encrypted_rows: i64 = store
+                .connection
+                .query_row(
+                    "SELECT COUNT(*) FROM memory_records WHERE encryption_version > 0",
+                    [],
+                    |row| row.get(0),
+                )
+                .map_err(storage_error)?;
+            let has_key_marker: bool = store
+                .connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM memory_security WHERE id = 1)",
+                    [],
+                    |row| row.get::<_, i64>(0),
+                )
+                .map_err(storage_error)?
+                == 1;
             if encrypted_rows > 0 || has_key_marker {
                 return Err(MemoryStoreError::EncryptionKeyRequired);
             }
@@ -178,11 +203,15 @@ impl MemoryStore {
     }
 
     fn ensure_encrypted(&self, key: &[u8; 32]) -> Result<(), MemoryStoreError> {
-        let marker: Option<String> = self.connection.query_row(
-            "SELECT key_check_envelope FROM memory_security WHERE id = 1",
-            [],
-            |row| row.get(0),
-        ).optional().map_err(storage_error)?;
+        let marker: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT key_check_envelope FROM memory_security WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?;
         let has_marker = marker.is_some();
         if let Some(envelope) = marker.as_deref() {
             let decrypted = decrypt_field(envelope, key, "key_check")
@@ -191,19 +220,25 @@ impl MemoryStore {
                 return Err(MemoryStoreError::EncryptionKeyInvalid);
             }
         } else {
-            let encrypted_sample: Option<(String, String)> = self.connection.query_row(
-                "SELECT id, content FROM memory_records WHERE encryption_version = 1 LIMIT 1",
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            ).optional().map_err(storage_error)?;
+            let encrypted_sample: Option<(String, String)> = self
+                .connection
+                .query_row(
+                    "SELECT id, content FROM memory_records WHERE encryption_version = 1 LIMIT 1",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
+                .map_err(storage_error)?;
             if let Some((id, sample)) = encrypted_sample {
                 decrypt_record_field(&sample, key, &id, "content")
                     .map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
             }
         }
 
-        let needs_payload_upgrade: bool = self.connection.query_row(
-            "SELECT EXISTS(
+        let needs_payload_upgrade: bool = self
+            .connection
+            .query_row(
+                "SELECT EXISTS(
                 SELECT 1 FROM memory_records
                 WHERE encryption_version = 0
                    OR content NOT LIKE 'enc:v2:%'
@@ -212,14 +247,19 @@ impl MemoryStore {
                    OR (source_reference IS NOT NULL AND source_reference NOT LIKE 'enc:v2:%')
                    OR content_sha256 NOT LIKE 'hmac:v2:%'
              )",
-            [],
-            |row| row.get::<_, i64>(0),
-        ).map_err(storage_error)? == 1;
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .map_err(storage_error)?
+            == 1;
         if has_marker && !needs_payload_upgrade {
             return Ok(());
         }
 
-        let transaction = self.connection.unchecked_transaction().map_err(storage_error)?;
+        let transaction = self
+            .connection
+            .unchecked_transaction()
+            .map_err(storage_error)?;
         let legacy_rows = {
             let mut statement = transaction.prepare(
                 "SELECT id, content, normalized_content, source_reference, tags_json, encryption_version
@@ -232,16 +272,18 @@ impl MemoryStore {
                     OR content_sha256 NOT LIKE 'hmac:v2:%'
                  ORDER BY id",
             ).map_err(storage_error)?;
-            let rows = statement.query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, Option<String>>(3)?,
-                    row.get::<_, String>(4)?,
-                    row.get::<_, i64>(5)?,
-                ))
-            }).map_err(storage_error)?;
+            let rows = statement
+                .query_map([], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, i64>(5)?,
+                    ))
+                })
+                .map_err(storage_error)?;
             rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?
         };
         for (id, content_raw, normalized_raw, source_raw, tags_raw, version) in legacy_rows {
@@ -256,7 +298,8 @@ impl MemoryStore {
                 normalized_raw
             };
             let source = if version == 1 {
-                source_raw.as_deref()
+                source_raw
+                    .as_deref()
                     .map(|value| decrypt_record_field(value, key, &id, "source_reference"))
                     .transpose()?
             } else {
@@ -268,28 +311,42 @@ impl MemoryStore {
                 tags_raw
             };
             let encrypted_content = encrypt_record_field(&content, key, &id, "content")?;
-            let encrypted_normalized = encrypt_record_field(&normalized, key, &id, "normalized_content")?;
+            let encrypted_normalized =
+                encrypt_record_field(&normalized, key, &id, "normalized_content")?;
             let encrypted_source = source
                 .as_deref()
                 .map(|value| encrypt_record_field(value, key, &id, "source_reference"))
                 .transpose()?;
             let encrypted_tags = encrypt_record_field(&tags, key, &id, "tags_json")?;
             let keyed_hash = keyed_sha256_hex(&normalized, key)?;
-            transaction.execute(
-                "UPDATE memory_records SET content=?2, normalized_content=?3,
+            transaction
+                .execute(
+                    "UPDATE memory_records SET content=?2, normalized_content=?3,
                  source_reference=?4, tags_json=?5, content_sha256=?6,
                  encryption_version=1 WHERE id=?1",
-                params![id, encrypted_content, encrypted_normalized, encrypted_source, encrypted_tags, keyed_hash],
-            ).map_err(storage_error)?;
+                    params![
+                        id,
+                        encrypted_content,
+                        encrypted_normalized,
+                        encrypted_source,
+                        encrypted_tags,
+                        keyed_hash
+                    ],
+                )
+                .map_err(storage_error)?;
         }
         let new_marker = encrypt_field(KEY_CHECK_VALUE, key, "key_check")?;
-        transaction.execute(
-            "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)
+        transaction
+            .execute(
+                "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)
              ON CONFLICT(id) DO NOTHING",
-            [new_marker],
-        ).map_err(storage_error)?;
+                [new_marker],
+            )
+            .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
-        self.connection.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(storage_error)?;
+        self.connection
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(storage_error)?;
         Ok(())
     }
 
@@ -300,25 +357,38 @@ impl MemoryStore {
         if !database_path.is_absolute() {
             return Err(MemoryStoreError::RelativeDatabasePath);
         }
-        if !database_path.exists() || fs::metadata(database_path).map_err(storage_error)?.len() == 0 {
+        if !database_path.exists() || fs::metadata(database_path).map_err(storage_error)?.len() == 0
+        {
             return Ok("empty".to_owned());
         }
         let connection = Connection::open(database_path).map_err(storage_error)?;
-        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0)).map_err(storage_error)?;
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .map_err(storage_error)?;
         if version < 2 {
             return Ok("legacy_plaintext".to_owned());
         }
-        let encrypted_rows: i64 = connection.query_row(
-            "SELECT COUNT(*) FROM memory_records WHERE encryption_version > 0",
-            [],
-            |row| row.get(0),
-        ).map_err(storage_error)?;
-        let marker: Option<String> = connection.query_row(
-            "SELECT key_check_envelope FROM memory_security WHERE id = 1",
-            [],
-            |row| row.get(0),
-        ).optional().map_err(storage_error)?;
-        Ok(if encrypted_rows > 0 || marker.is_some() { "encrypted" } else { "legacy_plaintext" }.to_owned())
+        let encrypted_rows: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM memory_records WHERE encryption_version > 0",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(storage_error)?;
+        let marker: Option<String> = connection
+            .query_row(
+                "SELECT key_check_envelope FROM memory_security WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?;
+        Ok(if encrypted_rows > 0 || marker.is_some() {
+            "encrypted"
+        } else {
+            "legacy_plaintext"
+        }
+        .to_owned())
     }
 
     /// Destroys the app-private memory database and its SQLite sidecars. The
@@ -330,17 +400,21 @@ impl MemoryStore {
         }
         if database_path.exists() {
             let connection = Connection::open(database_path).map_err(storage_error)?;
-            connection.execute_batch(
-                "PRAGMA secure_delete = ON; PRAGMA journal_mode = WAL;"
-            ).map_err(storage_error)?;
+            connection
+                .execute_batch("PRAGMA secure_delete = ON; PRAGMA journal_mode = WAL;")
+                .map_err(storage_error)?;
             let has_table: bool = connection.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_records')",
                 [], |row| row.get::<_, i64>(0),
             ).map_err(storage_error)? == 1;
             if has_table {
-                connection.execute("DELETE FROM memory_records", []).map_err(storage_error)?;
+                connection
+                    .execute("DELETE FROM memory_records", [])
+                    .map_err(storage_error)?;
             }
-            connection.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(storage_error)?;
+            connection
+                .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+                .map_err(storage_error)?;
             drop(connection);
         }
         for suffix in ["", "-wal", "-shm", "-journal"] {
@@ -369,10 +443,7 @@ impl MemoryStore {
     }
 
     /// Stores a record explicitly approved by the user.
-    pub fn save_approved(
-        &self,
-        mut record: MemoryRecord,
-    ) -> Result<MemoryEntry, MemoryStoreError> {
+    pub fn save_approved(&self, mut record: MemoryRecord) -> Result<MemoryEntry, MemoryStoreError> {
         record.user_approved = true;
         self.insert_record(record, true)
     }
@@ -386,8 +457,14 @@ impl MemoryStore {
         validate_record(&record)?;
         let normalized_content = normalize_for_search(&record.content, &[]);
         let tags_json = serde_json::to_string(&record.tags).map_err(storage_error)?;
-        let (stored_content, stored_normalized, stored_source, stored_tags, content_hash, encryption_version) =
-            self.encode_record_fields(&record, &normalized_content, &tags_json)?;
+        let (
+            stored_content,
+            stored_normalized,
+            stored_source,
+            stored_tags,
+            content_hash,
+            encryption_version,
+        ) = self.encode_record_fields(&record, &normalized_content, &tags_json)?;
 
         let result = self.connection.execute(
             "INSERT INTO memory_records (
@@ -431,13 +508,16 @@ impl MemoryStore {
     }
 
     pub fn approve(&self, memory_id: &str) -> Result<MemoryEntry, MemoryStoreError> {
-        let changed = self.connection.execute(
-            "UPDATE memory_records
+        let changed = self
+            .connection
+            .execute(
+                "UPDATE memory_records
              SET user_approved = 1, active = 1,
                  updated_at_utc = strftime('%Y-%m-%dT%H:%M:%fZ','now')
              WHERE id = ?1 AND user_approved = 0",
-            [memory_id],
-        ).map_err(storage_error)?;
+                [memory_id],
+            )
+            .map_err(storage_error)?;
         if changed != 1 {
             return Err(MemoryStoreError::NotFound);
         }
@@ -449,12 +529,15 @@ impl MemoryStore {
         memory_id: &str,
         active: bool,
     ) -> Result<MemoryEntry, MemoryStoreError> {
-        let changed = self.connection.execute(
-            "UPDATE memory_records
+        let changed = self
+            .connection
+            .execute(
+                "UPDATE memory_records
              SET active = ?2, updated_at_utc = strftime('%Y-%m-%dT%H:%M:%fZ','now')
              WHERE id = ?1 AND user_approved = 1",
-            params![memory_id, bool_to_integer(active)],
-        ).map_err(storage_error)?;
+                params![memory_id, bool_to_integer(active)],
+            )
+            .map_err(storage_error)?;
         if changed != 1 {
             return Err(MemoryStoreError::NotFound);
         }
@@ -481,24 +564,32 @@ impl MemoryStore {
         validate_record(&record)?;
         let normalized_content = normalize_for_search(&record.content, &[]);
         let tags_json = serde_json::to_string(&record.tags).map_err(storage_error)?;
-        let (stored_content, stored_normalized, stored_source, stored_tags, content_hash, _encryption_version) =
-            self.encode_record_fields(&record, &normalized_content, &tags_json)?;
+        let (
+            stored_content,
+            stored_normalized,
+            stored_source,
+            stored_tags,
+            content_hash,
+            _encryption_version,
+        ) = self.encode_record_fields(&record, &normalized_content, &tags_json)?;
 
-        self.connection.execute(
-            "UPDATE memory_records
+        self.connection
+            .execute(
+                "UPDATE memory_records
              SET content = ?2, normalized_content = ?3, source_reference = ?4,
                  tags_json = ?5, content_sha256 = ?6,
                  updated_at_utc = strftime('%Y-%m-%dT%H:%M:%fZ','now')
              WHERE id = ?1 AND user_approved = 1",
-            params![
-                memory_id,
-                stored_content,
-                stored_normalized,
-                stored_source,
-                stored_tags,
-                content_hash,
-            ],
-        ).map_err(map_write_error)?;
+                params![
+                    memory_id,
+                    stored_content,
+                    stored_normalized,
+                    stored_source,
+                    stored_tags,
+                    content_hash,
+                ],
+            )
+            .map_err(map_write_error)?;
         self.get(memory_id)?.ok_or(MemoryStoreError::NotFound)
     }
 
@@ -511,11 +602,14 @@ impl MemoryStore {
     }
 
     pub fn get(&self, memory_id: &str) -> Result<Option<MemoryEntry>, MemoryStoreError> {
-        let mut statement = self.connection.prepare(
-            "SELECT id, kind, content, source_reference, tags_json,
+        let mut statement = self
+            .connection
+            .prepare(
+                "SELECT id, kind, content, source_reference, tags_json,
                     created_at_utc, updated_at_utc, user_approved, active, encryption_version
              FROM memory_records WHERE id = ?1",
-        ).map_err(storage_error)?;
+            )
+            .map_err(storage_error)?;
         let key = self.encryption_key;
         statement
             .query_row([memory_id], |row| row_to_entry(row, key, 9))
@@ -529,17 +623,22 @@ impl MemoryStore {
         limit: usize,
     ) -> Result<Vec<MemoryEntry>, MemoryStoreError> {
         let limit = limit.clamp(1, 1_001) as i64;
-        let mut statement = self.connection.prepare(
-            "SELECT id, kind, content, source_reference, tags_json,
+        let mut statement = self
+            .connection
+            .prepare(
+                "SELECT id, kind, content, source_reference, tags_json,
                     created_at_utc, updated_at_utc, user_approved, active, encryption_version
              FROM memory_records
              WHERE (?1 = 1 OR user_approved = 1)
              ORDER BY updated_at_utc DESC, id DESC
              LIMIT ?2",
-        ).map_err(storage_error)?;
+            )
+            .map_err(storage_error)?;
         let key = self.encryption_key;
         let rows = statement
-            .query_map(params![bool_to_integer(include_pending), limit], |row| row_to_entry(row, key, 9))
+            .query_map(params![bool_to_integer(include_pending), limit], |row| {
+                row_to_entry(row, key, 9)
+            })
             .map_err(storage_error)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
     }
@@ -560,29 +659,41 @@ impl MemoryStore {
         if query_tokens.is_empty() {
             return Err(MemoryStoreError::EmptyQuery);
         }
-        let mut statement = self.connection.prepare(
-            "SELECT id, kind, content, source_reference, tags_json,
+        let mut statement = self
+            .connection
+            .prepare(
+                "SELECT id, kind, content, source_reference, tags_json,
                     created_at_utc, updated_at_utc, user_approved, active,
                     normalized_content, encryption_version
              FROM memory_records
              WHERE user_approved = 1 AND active = 1
              ORDER BY updated_at_utc DESC, id DESC
              LIMIT ?1",
-        ).map_err(storage_error)?;
+            )
+            .map_err(storage_error)?;
         let key = self.encryption_key;
-        let rows = statement.query_map([MAX_CANDIDATES as i64], |row| {
-            let entry = row_to_entry(row, key, 10)?;
-            let normalized_raw: String = row.get(9)?;
-            let encryption_version: i64 = row.get(10)?;
-            let normalized = if encryption_version == 1 {
-                let key = key.ok_or_else(|| sql_conversion_error(9, "encrypted memory key is missing"))?;
-                decrypt_record_field(&normalized_raw, &key, &row.get::<_, String>(0)?, "normalized_content")
+        let rows = statement
+            .query_map([MAX_CANDIDATES as i64], |row| {
+                let entry = row_to_entry(row, key, 10)?;
+                let normalized_raw: String = row.get(9)?;
+                let encryption_version: i64 = row.get(10)?;
+                let normalized = if encryption_version == 1 {
+                    let key = key.ok_or_else(|| {
+                        sql_conversion_error(9, "encrypted memory key is missing")
+                    })?;
+                    decrypt_record_field(
+                        &normalized_raw,
+                        &key,
+                        &row.get::<_, String>(0)?,
+                        "normalized_content",
+                    )
                     .map_err(|error| sql_conversion_error(9, &error.to_string()))?
-            } else {
-                normalized_raw
-            };
-            Ok((entry, normalized))
-        }).map_err(storage_error)?;
+                } else {
+                    normalized_raw
+                };
+                Ok((entry, normalized))
+            })
+            .map_err(storage_error)?;
         let candidates = rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?;
         let ranked = rank_candidates(&query_tokens, candidates);
         Ok(ranked.into_iter().take(limit).collect())
@@ -598,7 +709,9 @@ impl MemoryStore {
             Ok((
                 encrypt_record_field(&record.content, &key, &record.id, "content")?,
                 encrypt_record_field(normalized_content, &key, &record.id, "normalized_content")?,
-                record.source_reference.as_deref()
+                record
+                    .source_reference
+                    .as_deref()
                     .map(|value| encrypt_record_field(value, &key, &record.id, "source_reference"))
                     .transpose()?,
                 encrypt_record_field(tags_json, &key, &record.id, "tags_json")?,
@@ -620,31 +733,66 @@ impl MemoryStore {
     /// Re-encrypts all memory payload fields under a new 256-bit key in one
     /// transaction. The caller persists the new key only after this succeeds.
     pub fn rotate_encryption_key(&self, new_key: &[u8]) -> Result<(), MemoryStoreError> {
-        let old_key = self.encryption_key.ok_or(MemoryStoreError::EncryptionKeyRequired)?;
-        let new_key: [u8; 32] = new_key.try_into().map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
-        let transaction = self.connection.unchecked_transaction().map_err(storage_error)?;
+        let old_key = self
+            .encryption_key
+            .ok_or(MemoryStoreError::EncryptionKeyRequired)?;
+        let new_key: [u8; 32] = new_key
+            .try_into()
+            .map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
+        let transaction = self
+            .connection
+            .unchecked_transaction()
+            .map_err(storage_error)?;
         let rows = {
             let mut statement = transaction.prepare(
                 "SELECT id, content, normalized_content, source_reference, tags_json, encryption_version
                  FROM memory_records ORDER BY id",
             ).map_err(storage_error)?;
-            let rows = statement.query_map([], |row| Ok((
-                row.get::<_, String>(0)?, row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?, row.get::<_, Option<String>>(3)?,
-                row.get::<_, String>(4)?, row.get::<_, i64>(5)?,
-            ))).map_err(storage_error)?;
+            let rows = statement
+                .query_map([], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, i64>(5)?,
+                    ))
+                })
+                .map_err(storage_error)?;
             rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)?
         };
         for (id, content_raw, normalized_raw, source_raw, tags_raw, version) in rows {
-            let content = if version == 1 { decrypt_record_field(&content_raw, &old_key, &id, "content")? } else { content_raw };
-            let normalized = if version == 1 { decrypt_record_field(&normalized_raw, &old_key, &id, "normalized_content")? } else { normalized_raw };
+            let content = if version == 1 {
+                decrypt_record_field(&content_raw, &old_key, &id, "content")?
+            } else {
+                content_raw
+            };
+            let normalized = if version == 1 {
+                decrypt_record_field(&normalized_raw, &old_key, &id, "normalized_content")?
+            } else {
+                normalized_raw
+            };
             let source = if version == 1 {
-                source_raw.as_deref().map(|value| decrypt_record_field(value, &old_key, &id, "source_reference")).transpose()?
-            } else { source_raw };
-            let tags = if version == 1 { decrypt_record_field(&tags_raw, &old_key, &id, "tags_json")? } else { tags_raw };
+                source_raw
+                    .as_deref()
+                    .map(|value| decrypt_record_field(value, &old_key, &id, "source_reference"))
+                    .transpose()?
+            } else {
+                source_raw
+            };
+            let tags = if version == 1 {
+                decrypt_record_field(&tags_raw, &old_key, &id, "tags_json")?
+            } else {
+                tags_raw
+            };
             let new_content = encrypt_record_field(&content, &new_key, &id, "content")?;
-            let new_normalized = encrypt_record_field(&normalized, &new_key, &id, "normalized_content")?;
-            let new_source = source.as_deref().map(|value| encrypt_record_field(value, &new_key, &id, "source_reference")).transpose()?;
+            let new_normalized =
+                encrypt_record_field(&normalized, &new_key, &id, "normalized_content")?;
+            let new_source = source
+                .as_deref()
+                .map(|value| encrypt_record_field(value, &new_key, &id, "source_reference"))
+                .transpose()?;
             let new_tags = encrypt_record_field(&tags, &new_key, &id, "tags_json")?;
             let new_hash = keyed_sha256_hex(&normalized, &new_key)?;
             transaction.execute(
@@ -654,22 +802,29 @@ impl MemoryStore {
             ).map_err(storage_error)?;
         }
         let marker = encrypt_field(KEY_CHECK_VALUE, &new_key, "key_check")?;
-        transaction.execute(
-            "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)
+        transaction
+            .execute(
+                "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)
              ON CONFLICT(id) DO UPDATE SET key_check_envelope=excluded.key_check_envelope",
-            [marker],
-        ).map_err(storage_error)?;
+                [marker],
+            )
+            .map_err(storage_error)?;
         transaction.commit().map_err(storage_error)?;
-        self.connection.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(storage_error)?;
+        self.connection
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+            .map_err(storage_error)?;
         Ok(())
     }
 
     fn read_updated_at(&self, memory_id: &str) -> Result<Option<String>, MemoryStoreError> {
-        self.connection.query_row(
-            "SELECT updated_at_utc FROM memory_records WHERE id = ?1",
-            [memory_id],
-            |row| row.get(0),
-        ).optional().map_err(storage_error)
+        self.connection
+            .query_row(
+                "SELECT updated_at_utc FROM memory_records WHERE id = ?1",
+                [memory_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)
     }
 }
 
@@ -681,8 +836,9 @@ fn migrate(connection: &Connection) -> Result<(), MemoryStoreError> {
         return Err(MemoryStoreError::UnsupportedSchema(current_version));
     }
     if current_version == 0 {
-        connection.execute_batch(
-            "BEGIN IMMEDIATE;
+        connection
+            .execute_batch(
+                "BEGIN IMMEDIATE;
              CREATE TABLE memory_records (
                 id TEXT PRIMARY KEY NOT NULL,
                 kind TEXT NOT NULL CHECK (
@@ -710,12 +866,14 @@ fn migrate(connection: &Connection) -> Result<(), MemoryStoreError> {
                 ON memory_records(kind, updated_at_utc DESC);
              PRAGMA user_version = 2;
              COMMIT;",
-        ).map_err(storage_error)?;
+            )
+            .map_err(storage_error)?;
     } else if current_version == 1 {
         // v0.25 and earlier stored clear text. The first v0.26 encrypted open
         // converts legacy records in one transaction using the new OS key.
-        connection.execute_batch(
-            "BEGIN IMMEDIATE;
+        connection
+            .execute_batch(
+                "BEGIN IMMEDIATE;
              ALTER TABLE memory_records ADD COLUMN encryption_version INTEGER NOT NULL DEFAULT 0;
              CREATE TABLE IF NOT EXISTS memory_security (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -723,7 +881,8 @@ fn migrate(connection: &Connection) -> Result<(), MemoryStoreError> {
              );
              PRAGMA user_version = 2;
              COMMIT;",
-        ).map_err(storage_error)?;
+            )
+            .map_err(storage_error)?;
     }
     Ok(())
 }
@@ -747,7 +906,8 @@ fn row_to_entry(
         (
             decrypt_record_field(&content_raw, &key, &record_id, "content")
                 .map_err(|error| sql_conversion_error(2, &error.to_string()))?,
-            source_raw.as_deref()
+            source_raw
+                .as_deref()
                 .map(|value| decrypt_record_field(value, &key, &record_id, "source_reference"))
                 .transpose()
                 .map_err(|error| sql_conversion_error(3, &error.to_string()))?,
@@ -758,11 +918,7 @@ fn row_to_entry(
         (content_raw, source_raw, tags_raw)
     };
     let tags: Vec<String> = serde_json::from_str(&tags_json).map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(
-            4,
-            rusqlite::types::Type::Text,
-            Box::new(error),
-        )
+        rusqlite::Error::FromSqlConversionFailure(4, rusqlite::types::Type::Text, Box::new(error))
     })?;
     let approved: i64 = row.get(7)?;
     let active: i64 = row.get(8)?;
@@ -785,7 +941,10 @@ fn sql_conversion_error(index: usize, message: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(
         index,
         rusqlite::types::Type::Text,
-        Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, message.to_owned())),
+        Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            message.to_owned(),
+        )),
     )
 }
 
@@ -795,18 +954,26 @@ fn encrypt_field(value: &str, key: &[u8; 32], field: &str) -> Result<String, Mem
 }
 
 fn decrypt_field(value: &str, key: &[u8; 32], field: &str) -> Result<String, MemoryStoreError> {
-    let encoded = value.strip_prefix(ENCRYPTED_PREFIX)
+    let encoded = value
+        .strip_prefix(ENCRYPTED_PREFIX)
         .ok_or(MemoryStoreError::EncryptionKeyInvalid)?;
-    let payload = STANDARD_NO_PAD.decode(encoded)
+    let payload = STANDARD_NO_PAD
+        .decode(encoded)
         .map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
     if payload.len() < 12 + 16 {
         return Err(MemoryStoreError::EncryptionKeyInvalid);
     }
-    let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
-    let clear = cipher.decrypt(
-        Nonce::from_slice(&payload[..12]),
-        Payload { msg: &payload[12..], aad: field.as_bytes() },
-    ).map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
+    let cipher =
+        Aes256Gcm::new_from_slice(key).map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
+    let clear = cipher
+        .decrypt(
+            Nonce::from_slice(&payload[..12]),
+            Payload {
+                msg: &payload[12..],
+                aad: field.as_bytes(),
+            },
+        )
+        .map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
     String::from_utf8(clear).map_err(|_| MemoryStoreError::EncryptionKeyInvalid)
 }
 
@@ -832,39 +999,47 @@ fn decrypt_record_field(
     field: &str,
 ) -> Result<String, MemoryStoreError> {
     if value.starts_with(RECORD_ENCRYPTED_PREFIX) {
-        let encoded = value.strip_prefix(RECORD_ENCRYPTED_PREFIX)
+        let encoded = value
+            .strip_prefix(RECORD_ENCRYPTED_PREFIX)
             .ok_or(MemoryStoreError::EncryptionKeyInvalid)?;
-        let payload = STANDARD_NO_PAD.decode(encoded)
+        let payload = STANDARD_NO_PAD
+            .decode(encoded)
             .map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
         if payload.len() < 28 {
             return Err(MemoryStoreError::EncryptionKeyInvalid);
         }
         let aad = record_field_aad(record_id, field);
-        let cipher = Aes256Gcm::new_from_slice(key)
-            .map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
-        let clear = cipher.decrypt(
-            Nonce::from_slice(&payload[..12]),
-            Payload { msg: &payload[12..], aad: aad.as_bytes() },
-        ).map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
+        let cipher =
+            Aes256Gcm::new_from_slice(key).map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
+        let clear = cipher
+            .decrypt(
+                Nonce::from_slice(&payload[..12]),
+                Payload {
+                    msg: &payload[12..],
+                    aad: aad.as_bytes(),
+                },
+            )
+            .map_err(|_| MemoryStoreError::EncryptionKeyInvalid)?;
         return String::from_utf8(clear).map_err(|_| MemoryStoreError::EncryptionKeyInvalid);
     }
     // Read v1 memory records created by the first v0.26 development snapshots.
     decrypt_field(value, key, field)
 }
 
-fn encrypt_with_aad(
-    value: &str,
-    key: &[u8; 32],
-    aad: &[u8],
-) -> Result<String, MemoryStoreError> {
-    let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
+fn encrypt_with_aad(value: &str, key: &[u8; 32], aad: &[u8]) -> Result<String, MemoryStoreError> {
+    let cipher =
+        Aes256Gcm::new_from_slice(key).map_err(|_| MemoryStoreError::InvalidEncryptionKey)?;
     let mut nonce_bytes = [0_u8; 12];
     OsRng.fill_bytes(&mut nonce_bytes);
-    let encrypted = cipher.encrypt(
-        Nonce::from_slice(&nonce_bytes),
-        Payload { msg: value.as_bytes(), aad },
-    ).map_err(|_| MemoryStoreError::Storage("memory encryption failed".to_owned()))?;
+    let encrypted = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload {
+                msg: value.as_bytes(),
+                aad,
+            },
+        )
+        .map_err(|_| MemoryStoreError::Storage("memory encryption failed".to_owned()))?;
     let mut payload = nonce_bytes.to_vec();
     payload.extend(encrypted);
     Ok(STANDARD_NO_PAD.encode(payload))
@@ -884,7 +1059,11 @@ fn keyed_sha256_hex(value: &str, key: &[u8; 32]) -> Result<String, MemoryStoreEr
     let digest = mac.finalize().into_bytes();
     Ok(format!(
         "{KEYED_DIGEST_PREFIX}{}",
-        digest.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join("")
+        digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<Vec<_>>()
+            .join("")
     ))
 }
 
@@ -894,8 +1073,7 @@ fn validate_record(record: &MemoryRecord) -> Result<(), MemoryStoreError> {
     }
     if record.id.len() > 128
         || !record.id.chars().enumerate().all(|(index, character)| {
-            character.is_ascii_alphanumeric()
-                || (index > 0 && matches!(character, '-' | '_' | '.'))
+            character.is_ascii_alphanumeric() || (index > 0 && matches!(character, '-' | '_' | '.'))
         })
     {
         return Err(MemoryStoreError::InvalidId);
@@ -997,7 +1175,10 @@ fn rank_candidates(
         })
         .collect::<Vec<_>>();
     let corpus_size = documents.len() as f64;
-    let average_length = documents.iter().map(|(_, length, _)| *length).sum::<usize>() as f64
+    let average_length = documents
+        .iter()
+        .map(|(_, length, _)| *length)
+        .sum::<usize>() as f64
         / corpus_size;
     let mut document_frequency = HashMap::<&str, usize>::new();
     for token in query_tokens {
@@ -1030,12 +1211,10 @@ fn rank_candidates(
         })
         .collect::<Vec<_>>();
     results.sort_by(|left, right| {
-        right.score.total_cmp(&left.score).then_with(|| {
-            right
-                .entry
-                .updated_at_utc
-                .cmp(&left.entry.updated_at_utc)
-        })
+        right
+            .score
+            .total_cmp(&left.score)
+            .then_with(|| right.entry.updated_at_utc.cmp(&left.entry.updated_at_utc))
     });
     results
 }
@@ -1144,7 +1323,9 @@ mod tests {
     fn pending_proposals_are_not_retrievable_until_approved() {
         let database = TestDatabase::new();
         let store = MemoryStore::open(&database.0).unwrap();
-        store.propose(record("memory-1", "مشروع Leo يعمل محلياً", true)).unwrap();
+        store
+            .propose(record("memory-1", "مشروع Leo يعمل محلياً", true))
+            .unwrap();
         assert!(store.search("مشروع Leo", 5).unwrap().is_empty());
         let approved = store.approve("memory-1").unwrap();
         assert!(approved.record.user_approved);
@@ -1191,11 +1372,7 @@ mod tests {
         {
             let store = MemoryStore::open(&database.0).unwrap();
             store
-                .save_approved(record(
-                    "memory-2",
-                    "المستخدم يفضل العمل دون إنترنت",
-                    false,
-                ))
+                .save_approved(record("memory-2", "المستخدم يفضل العمل دون إنترنت", false))
                 .unwrap();
         }
         let store = MemoryStore::open(&database.0).unwrap();
@@ -1207,11 +1384,7 @@ mod tests {
         let database = TestDatabase::new();
         let store = MemoryStore::open(&database.0).unwrap();
         store
-            .save_approved(record(
-                "memory-3",
-                "أُفضّلُ التَّشغيلَ المحلّي",
-                true,
-            ))
+            .save_approved(record("memory-3", "أُفضّلُ التَّشغيلَ المحلّي", true))
             .unwrap();
         assert_eq!(store.search("افضل التشغيل المحلي", 5).unwrap().len(), 1);
     }
@@ -1233,7 +1406,9 @@ mod tests {
     fn exact_duplicate_content_for_same_kind_is_rejected() {
         let database = TestDatabase::new();
         let store = MemoryStore::open(&database.0).unwrap();
-        store.save_approved(record("memory-5", "ذاكرة مكررة", true)).unwrap();
+        store
+            .save_approved(record("memory-5", "ذاكرة مكررة", true))
+            .unwrap();
         assert_eq!(
             store.save_approved(record("memory-6", "ذاكرة مكررة", true)),
             Err(MemoryStoreError::DuplicateMemory)
@@ -1271,19 +1446,32 @@ mod tests {
         let key = [7_u8; 32];
         {
             let store = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-            store.save_approved(record(
-                "encrypted-1",
-                "secret memory phrase for local storage",
-                true,
-            )).unwrap();
+            store
+                .save_approved(record(
+                    "encrypted-1",
+                    "secret memory phrase for local storage",
+                    true,
+                ))
+                .unwrap();
             assert_eq!(store.search("secret memory", 5).unwrap().len(), 1);
         }
         let raw = fs::read(&database.0).unwrap();
-        assert!(!raw.windows(b"secret memory phrase".len()).any(|w| w == b"secret memory phrase"));
-        assert!(matches!(MemoryStore::open(&database.0), Err(MemoryStoreError::EncryptionKeyRequired)));
-        assert!(matches!(MemoryStore::open_encrypted(&database.0, &[8_u8; 32]), Err(MemoryStoreError::EncryptionKeyInvalid)));
+        assert!(!raw
+            .windows(b"secret memory phrase".len())
+            .any(|w| w == b"secret memory phrase"));
+        assert!(matches!(
+            MemoryStore::open(&database.0),
+            Err(MemoryStoreError::EncryptionKeyRequired)
+        ));
+        assert!(matches!(
+            MemoryStore::open_encrypted(&database.0, &[8_u8; 32]),
+            Err(MemoryStoreError::EncryptionKeyInvalid)
+        ));
         let reopened = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-        assert_eq!(reopened.list(false, 5).unwrap()[0].record.content, "secret memory phrase for local storage");
+        assert_eq!(
+            reopened.list(false, 5).unwrap()[0].record.content,
+            "secret memory phrase for local storage"
+        );
     }
 
     #[test]
@@ -1292,7 +1480,9 @@ mod tests {
         let key = [5_u8; 32];
         {
             let store = MemoryStore::open(&database.0).unwrap();
-            store.save_approved(record("legacy-envelope", "private legacy payload", true)).unwrap();
+            store
+                .save_approved(record("legacy-envelope", "private legacy payload", true))
+                .unwrap();
         }
         let connection = Connection::open(&database.0).unwrap();
         let (content, normalized, source, tags): (String, String, Option<String>, String) = connection.query_row(
@@ -1308,19 +1498,32 @@ mod tests {
                 encrypt_field(&tags, &key, "tags_json").unwrap(),
             ],
         ).unwrap();
-        connection.execute(
-            "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)",
-            [encrypt_field(KEY_CHECK_VALUE, &key, "key_check").unwrap()],
-        ).unwrap();
+        connection
+            .execute(
+                "INSERT INTO memory_security (id, key_check_envelope) VALUES (1, ?1)",
+                [encrypt_field(KEY_CHECK_VALUE, &key, "key_check").unwrap()],
+            )
+            .unwrap();
         drop(connection);
 
         let migrated = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-        assert_eq!(migrated.get("legacy-envelope").unwrap().unwrap().record.content, "private legacy payload");
+        assert_eq!(
+            migrated
+                .get("legacy-envelope")
+                .unwrap()
+                .unwrap()
+                .record
+                .content,
+            "private legacy payload"
+        );
         let connection = Connection::open(&database.0).unwrap();
-        let (stored_content, stored_normalized): (String, String) = connection.query_row(
-            "SELECT content, normalized_content FROM memory_records WHERE id='legacy-envelope'",
-            [], |row| Ok((row.get(0)?, row.get(1)?)),
-        ).unwrap();
+        let (stored_content, stored_normalized): (String, String) = connection
+            .query_row(
+                "SELECT content, normalized_content FROM memory_records WHERE id='legacy-envelope'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
         assert!(stored_content.starts_with(RECORD_ENCRYPTED_PREFIX));
         assert!(stored_normalized.starts_with(RECORD_ENCRYPTED_PREFIX));
     }
@@ -1331,16 +1534,27 @@ mod tests {
         let key = [6_u8; 32];
         {
             let store = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-            store.save_approved(record("bound-a", "record alpha secret", true)).unwrap();
-            store.save_approved(record("bound-b", "record bravo secret", true)).unwrap();
+            store
+                .save_approved(record("bound-a", "record alpha secret", true))
+                .unwrap();
+            store
+                .save_approved(record("bound-b", "record bravo secret", true))
+                .unwrap();
         }
         let connection = Connection::open(&database.0).unwrap();
-        let alpha: String = connection.query_row(
-            "SELECT content FROM memory_records WHERE id='bound-a'", [], |row| row.get(0),
-        ).unwrap();
-        connection.execute(
-            "UPDATE memory_records SET content=?1 WHERE id='bound-b'", [alpha],
-        ).unwrap();
+        let alpha: String = connection
+            .query_row(
+                "SELECT content FROM memory_records WHERE id='bound-a'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        connection
+            .execute(
+                "UPDATE memory_records SET content=?1 WHERE id='bound-b'",
+                [alpha],
+            )
+            .unwrap();
         drop(connection);
         let reopened = MemoryStore::open_encrypted(&database.0, &key).unwrap();
         assert!(reopened.get("bound-b").is_err());
@@ -1351,13 +1565,17 @@ mod tests {
         let database = TestDatabase::new();
         {
             let store = MemoryStore::open(&database.0).unwrap();
-            store.save_approved(record("legacy-1", "legacy private memory", true)).unwrap();
+            store
+                .save_approved(record("legacy-1", "legacy private memory", true))
+                .unwrap();
         }
         let key = [9_u8; 32];
         let encrypted = MemoryStore::open_encrypted(&database.0, &key).unwrap();
         assert_eq!(encrypted.search("legacy private", 5).unwrap().len(), 1);
         let raw = fs::read(&database.0).unwrap();
-        assert!(!raw.windows(b"legacy private memory".len()).any(|w| w == b"legacy private memory"));
+        assert!(!raw
+            .windows(b"legacy private memory".len())
+            .any(|w| w == b"legacy private memory"));
     }
 
     #[test]
@@ -1367,10 +1585,15 @@ mod tests {
         let new_key = [3_u8; 32];
         {
             let store = MemoryStore::open_encrypted(&database.0, &old_key).unwrap();
-            store.save_approved(record("rotate-1", "rotated memory content", true)).unwrap();
+            store
+                .save_approved(record("rotate-1", "rotated memory content", true))
+                .unwrap();
             store.rotate_encryption_key(&new_key).unwrap();
         }
-        assert!(matches!(MemoryStore::open_encrypted(&database.0, &old_key), Err(MemoryStoreError::EncryptionKeyInvalid)));
+        assert!(matches!(
+            MemoryStore::open_encrypted(&database.0, &old_key),
+            Err(MemoryStoreError::EncryptionKeyInvalid)
+        ));
         let reopened = MemoryStore::open_encrypted(&database.0, &new_key).unwrap();
         assert_eq!(reopened.search("rotated memory", 5).unwrap().len(), 1);
     }
@@ -1384,7 +1607,10 @@ mod tests {
 
         let mut legacy_mac = <Hmac<Sha256> as Mac>::new_from_slice(&key).unwrap();
         legacy_mac.update(value.as_bytes());
-        let legacy = legacy_mac.finalize().into_bytes().iter()
+        let legacy = legacy_mac
+            .finalize()
+            .into_bytes()
+            .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<Vec<_>>()
             .join("");
@@ -1400,29 +1626,38 @@ mod tests {
         let normalized = normalize_for_search(content, &tags);
         {
             let store = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-            store.save_approved(record("digest-migrate", content, true)).unwrap();
+            store
+                .save_approved(record("digest-migrate", content, true))
+                .unwrap();
         }
         let mut legacy_mac = <Hmac<Sha256> as Mac>::new_from_slice(&key).unwrap();
         legacy_mac.update(normalized.as_bytes());
-        let legacy_digest = legacy_mac.finalize().into_bytes().iter()
+        let legacy_digest = legacy_mac
+            .finalize()
+            .into_bytes()
+            .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<Vec<_>>()
             .join("");
         let connection = Connection::open(&database.0).unwrap();
-        connection.execute(
-            "UPDATE memory_records SET content_sha256=?1 WHERE id='digest-migrate'",
-            [legacy_digest.as_str()],
-        ).unwrap();
+        connection
+            .execute(
+                "UPDATE memory_records SET content_sha256=?1 WHERE id='digest-migrate'",
+                [legacy_digest.as_str()],
+            )
+            .unwrap();
         drop(connection);
 
         let reopened = MemoryStore::open_encrypted(&database.0, &key).unwrap();
         assert_eq!(reopened.search("legacy digest", 5).unwrap().len(), 1);
         let connection = Connection::open(&database.0).unwrap();
-        let migrated: String = connection.query_row(
-            "SELECT content_sha256 FROM memory_records WHERE id='digest-migrate'",
-            [],
-            |row| row.get(0),
-        ).unwrap();
+        let migrated: String = connection
+            .query_row(
+                "SELECT content_sha256 FROM memory_records WHERE id='digest-migrate'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert!(migrated.starts_with(KEYED_DIGEST_PREFIX));
     }
 
@@ -1431,10 +1666,11 @@ mod tests {
         let database = TestDatabase::new();
         let key = [4_u8; 32];
         let store = MemoryStore::open_encrypted(&database.0, &key).unwrap();
-        store.save_approved(record("erase-1", "remove all of this", true)).unwrap();
+        store
+            .save_approved(record("erase-1", "remove all of this", true))
+            .unwrap();
         drop(store);
         assert!(MemoryStore::erase_database(&database.0).unwrap());
         assert!(!database.0.exists());
     }
-
 }
