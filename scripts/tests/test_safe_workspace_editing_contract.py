@@ -142,7 +142,8 @@ class SafeWorkspaceEditingContractTests(unittest.TestCase):
     def test_rust_proposal_validation_is_role_scoped_and_strictly_bounded(self):
         execution = read("core/orchestration/src/execution.rs")
         self.assertIn('"workspace.write_file" => &["relative_path", "content"]', execution)
-        self.assertIn('"file_operator" => matches!(name, "files.read_selected" | "files.open_selected" | "workspace.write_file")', execution)
+        compact_execution = "".join(execution.split())
+        self.assertIn('"file_operator"=>matches!(name,"files.read_selected"|"files.open_selected"|"workspace.write_file")', compact_execution)
         self.assertIn("relative_path.trim() != relative_path", execution)
         self.assertIn("content.len() > 16 * 1024", execution)
         self.assertIn("content.chars().count() > 10_000", execution)
