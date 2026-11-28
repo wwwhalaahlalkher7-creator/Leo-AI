@@ -120,7 +120,12 @@ android {
     plugin_manifest.parent.mkdir(parents=True)
     plugin_gradle = root / "packages" / "leo_platform_capabilities" / "android" / "build.gradle"
     plugin_gradle.write_text(
-        "android {\n    compileSdk 36\n    defaultConfig {\n        minSdk 28\n    }\n}\n",
+        "android {\n    compileSdk 36\n    defaultConfig {\n        minSdk 28\n    }\n"
+        "    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n"
+        "        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n"
+        "kotlin {\n    compilerOptions {\n"
+        "        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17\n"
+        "    }\n}\n",
         encoding="utf-8",
     )
     plugin_manifest.write_text(
@@ -291,6 +296,19 @@ class AndroidQualificationContractTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(AndroidRunnerValidationError, r"Gradle 9.3.1\+ is required"):
+                validate_android_runner(app_dir)
+
+    def test_runner_validation_rejects_android_plugin_jvm_target_drift(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            app_dir = create_runner_fixture(root)
+            plugin_gradle = root / "packages/leo_platform_capabilities/android/build.gradle"
+            content = plugin_gradle.read_text(encoding="utf-8").replace(
+                "targetCompatibility JavaVersion.VERSION_17",
+                "targetCompatibility JavaVersion.VERSION_11",
+            )
+            plugin_gradle.write_text(content, encoding="utf-8")
+            with self.assertRaisesRegex(AndroidRunnerValidationError, "Java source and target compatibility must both be JVM 17"):
                 validate_android_runner(app_dir)
 
     def test_runner_validation_rejects_builtin_kotlin_when_legacy_plugins_exist(self):

@@ -10,4 +10,16 @@ android {
     defaultConfig {
         minSdk 28
     }
+
+    // Match the app module and avoid Java 11 / Kotlin 17 task incompatibility.
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }

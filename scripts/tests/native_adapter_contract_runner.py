@@ -99,16 +99,33 @@ void llama_sampler_free(llama_sampler *);
 WINDOWS_STUB_HEADER = r'''#pragma once
 #include <cstddef>
 #include <cstdint>
-using DWORD = unsigned long;
+using DWORD = std::uint32_t;
 using BOOL = int;
 using SIZE_T = std::size_t;
 using HANDLE = void *;
+using LPCVOID = const void *;
 struct MEMORYSTATUSEX {
     DWORD dwLength;
     unsigned long long ullAvailPhys;
 };
+struct SYSTEM_INFO {
+    void *lpMinimumApplicationAddress;
+    void *lpMaximumApplicationAddress;
+};
+struct MEMORY_BASIC_INFORMATION {
+    void *BaseAddress;
+    void *AllocationBase;
+    DWORD AllocationProtect;
+    SIZE_T RegionSize;
+    DWORD State;
+    DWORD Protect;
+    DWORD Type;
+};
+#define MEM_FREE 0x00010000
 BOOL GlobalMemoryStatusEx(MEMORYSTATUSEX *);
 HANDLE GetCurrentProcess();
+void GetSystemInfo(SYSTEM_INFO *);
+SIZE_T VirtualQueryEx(HANDLE, LPCVOID, MEMORY_BASIC_INFORMATION *, SIZE_T);
 '''
 
 PSAPI_STUB_HEADER = r'''#pragma once
@@ -124,8 +141,6 @@ struct PROCESS_MEMORY_COUNTERS {
     SIZE_T QuotaNonPagedPoolUsage;
     SIZE_T PagefileUsage;
     SIZE_T PeakPagefileUsage;
-    SIZE_T VirtualSize;
-    SIZE_T PeakVirtualSize;
 };
 struct PROCESS_MEMORY_COUNTERS_EX : PROCESS_MEMORY_COUNTERS {
     SIZE_T PrivateUsage;

@@ -253,6 +253,58 @@ void release_session_locked() {
     session.threads = 0;
 }
 
+#if defined(_WIN32)
+bool read_process_virtual_size(std::uint64_t &bytes) {
+    SYSTEM_INFO system_info{};
+    GetSystemInfo(&system_info);
+    const auto maximum_address = reinterpret_cast<std::uintptr_t>(
+        system_info.lpMaximumApplicationAddress);
+    if (maximum_address == 0) {
+        return false;
+    }
+
+    const HANDLE process = GetCurrentProcess();
+    std::uintptr_t address = 0;
+    std::uint64_t total = 0;
+    while (address <= maximum_address) {
+        MEMORY_BASIC_INFORMATION region{};
+        if (VirtualQueryEx(
+                process,
+                reinterpret_cast<LPCVOID>(address),
+                &region,
+                sizeof(region)) == 0 || region.RegionSize == 0) {
+            return false;
+        }
+
+        const auto base_address = reinterpret_cast<std::uintptr_t>(region.BaseAddress);
+        if (region.RegionSize > std::numeric_limits<std::uintptr_t>::max() - base_address) {
+            return false;
+        }
+        const auto next_address = base_address + region.RegionSize;
+        if (next_address <= address) {
+            return false;
+        }
+
+        // VmSize on Linux reports mapped address space. Count every Windows
+        // region that is reserved or committed, but not free address space.
+        if (region.State != MEM_FREE) {
+            const auto region_bytes = static_cast<std::uint64_t>(region.RegionSize);
+            if (total > UINT64_MAX - region_bytes) {
+                return false;
+            }
+            total += region_bytes;
+        }
+        address = next_address;
+    }
+
+    if (total == 0) {
+        return false;
+    }
+    bytes = total;
+    return true;
+}
+#endif
+
 bool read_process_memory(LeoMemorySnapshot &snapshot) {
 #if defined(_WIN32)
     PROCESS_MEMORY_COUNTERS_EX counters{};
@@ -265,9 +317,12 @@ bool read_process_memory(LeoMemorySnapshot &snapshot) {
     }
     snapshot.resident_bytes = static_cast<std::uint64_t>(counters.WorkingSetSize);
     snapshot.peak_resident_bytes = static_cast<std::uint64_t>(counters.PeakWorkingSetSize);
-    // Keep the ABI field semantically aligned with VirtualSize. This is the
-    // process virtual-address-space size, not private commit charge.
-    snapshot.virtual_bytes = static_cast<std::uint64_t>(counters.VirtualSize);
+    // PSAPI's PROCESS_MEMORY_COUNTERS_EX exposes PrivateUsage (commit charge),
+    // not virtual address-space size. Enumerate allocated regions instead so
+    // this ABI field remains comparable to Linux /proc/self/status VmSize.
+    if (!read_process_virtual_size(snapshot.virtual_bytes)) {
+        return false;
+    }
     return true;
 #else
     std::ifstream status_file("/proc/self/status");

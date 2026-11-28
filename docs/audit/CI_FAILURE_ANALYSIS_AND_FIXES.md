@@ -268,3 +268,33 @@ model those exact FRB 2.13.0 rules.
 The unit tests validate the configuration contract and mock output generation;
 they do not prove the real generator succeeds. A fresh pinned GitHub Actions
 run remains mandatory before claiming that FRB generation is fixed.
+
+
+### 14. Android local plugin JVM-target mismatch (2026-11-28)
+
+The Android ARM64 qualification job reached Gradle's `assembleDebug` task,
+but `:leo_platform_capabilities:compileDebugKotlin` failed because that local
+plugin's Java compile task defaulted to JVM 11 while its Kotlin compile task
+targeted JVM 17. The app module already used JVM 17, so the mismatch was
+confined to the local Android plugin.
+
+**Correction:** pin the plugin's Java source/target compatibility and Kotlin
+compiler target to JVM 17. `verify_android_runner.py` now validates all three
+settings, and the Android qualification suite includes a regression fixture
+that rejects drift back to Java 11.
+
+### 15. Windows native process virtual-memory API mismatch (2026-11-28)
+
+The Windows x64 job compiled llama.cpp successfully but failed in Leo's native
+adapter: the Windows SDK's `PROCESS_MEMORY_COUNTERS_EX` does not expose a
+`VirtualSize` member. Its extended field is `PrivateUsage` (commit charge),
+which is not semantically interchangeable with total virtual address space.
+The earlier fake PSAPI test header incorrectly declared `VirtualSize`, so its
+syntax check did not model the real Windows SDK.
+
+**Correction:** keep resident/peak RSS in `GetProcessMemoryInfo`, and compute
+virtual address-space usage by walking the current process memory map with
+`VirtualQueryEx` up to `SYSTEM_INFO.lpMaximumApplicationAddress`, summing
+reserved/committed regions and excluding `MEM_FREE`. The Windows test stubs now
+model the documented PSAPI structures without the nonexistent member; the
+Windows branch syntax check and source contract require the new query path.

@@ -21,6 +21,10 @@
 - Updated widget tests to use an in-memory secure-store adapter for skill-run history, await simulated keyboard submit actions, and assert the current engine-status copy instead of an obsolete label.
 - Restored the explicit skill-context boundary wording that untrusted skills receive no permissions or privileges.
 
+### Build and platform fixes
+- Fixed Android qualification builds failing on a Java 11 / Kotlin 17 target mismatch by pinning the local platform plugin's Java and Kotlin bytecode targets to JVM 17 and enforcing them in runner validation.
+- Fixed Windows native compilation against the real Windows SDK by replacing the invalid `PROCESS_MEMORY_COUNTERS_EX::VirtualSize` access with a `VirtualQueryEx` walk that measures allocated process virtual address space without confusing it with private commit charge.
+
 ### Runtime and privacy boundaries
 - Application-side token budgeting uses a lightweight character-based estimate; it is not the model tokenizer. The native llama.cpp tokenizer remains final and may remove additional complete older turns. The latest request and mandatory system instructions are never silently dropped.
 - Runtime benchmarks are local opt-in metadata, not a token/s benchmark. Throughput is measured in output characters per second and includes successful requests only; latency/success rate include failed and cancelled attempts. RSS measures the whole Leo process rather than model allocations alone.

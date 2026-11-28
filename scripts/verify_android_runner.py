@@ -230,6 +230,20 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         re.search(r"(?m)^\s*minSdk\s+28\s*$", plugin_gradle) is not None,
         "The Android platform capability plugin must retain minSdk 28.",
     )
+    _require(
+        re.search(r"\bsourceCompatibility\s*=?\s*JavaVersion\.VERSION_17\b", plugin_gradle)
+        is not None
+        and re.search(r"\btargetCompatibility\s*=?\s*JavaVersion\.VERSION_17\b", plugin_gradle)
+        is not None,
+        "The Android platform capability plugin Java source and target compatibility must both be JVM 17.",
+    )
+    _require(
+        re.search(
+            r"\bjvmTarget\s*=\s*org\.jetbrains\.kotlin\.gradle\.dsl\.JvmTarget\.JVM_17\b",
+            plugin_gradle,
+        ) is not None,
+        "The Android platform capability plugin Kotlin bytecode target must be JVM 17.",
+    )
     plugin_permissions = {
         item.attrib.get(f"{ANDROID_NS}name", "")
         for permission_tag in ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")
