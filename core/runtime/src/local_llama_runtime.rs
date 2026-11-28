@@ -438,7 +438,7 @@ unsafe extern "C" fn on_native_token(
 ) -> i32 {
     use std::panic::{catch_unwind, AssertUnwindSafe};
 
-    match catch_unwind(AssertUnwindSafe(|| {
+    catch_unwind(AssertUnwindSafe(|| {
         if user_data.is_null() || (data.is_null() && length > 0) {
             return 0;
         }
@@ -455,10 +455,8 @@ unsafe extern "C" fn on_native_token(
         let bytes = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), length) };
         state.push_bytes(bytes);
         1
-    })) {
-        Ok(result) => result,
-        Err(_) => 0,
-    }
+    }))
+    .unwrap_or_default()
 }
 
 #[cfg(test)]

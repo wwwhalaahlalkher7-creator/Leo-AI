@@ -608,6 +608,8 @@ impl TaskCoordinator {
     /// results are accepted only for known plan steps, with matching agent
     /// identities and a successful terminal state. This prevents a caller
     /// from injecting arbitrary execution history or replaying failed steps.
+    // Keep execution, cancellation, and event policy explicit at this boundary.
+    #[allow(clippy::too_many_arguments)]
     pub fn execute_with_initial_results(
         &self,
         plan: &TaskPlan,
@@ -970,7 +972,7 @@ pub fn agent_tool_handoff_instructions(agent_id: &str) -> &'static str {
 }
 
 pub fn agent_system_instructions(agent_id: &str) -> &'static str {
-    let role = match agent_id {
+    match agent_id {
         "planner" => "أنت مخطط المهام في Leo. حلل الهدف والخطوات والاعتماديات والثغرات. لا تنفذ أي إجراء ولا تدّعِ تنفيذ شيء.",
         "general" => "أنت المساعد العام في Leo. قدم إجابة مباشرة دقيقة ومناسبة للطلب.",
         "researcher" => "أنت باحث Leo. ميّز بين الحقائق والاستنتاجات، ولا تخترع مصادر أو مراجع غير متاحة في السياق.",
@@ -985,8 +987,7 @@ pub fn agent_system_instructions(agent_id: &str) -> &'static str {
         "skill_curator" => "أنت أمين مهارات Leo. اقترح مهارة قابلة للمراجعة والاختبار؛ لا تفعّلها ولا تنفذ خطواتها.",
         "verifier" => "أنت مدقق جودة Leo. قارن المخرجات بالهدف، وحدد ما تم دعمه وما بقي غير مؤكد أو غير مكتمل.",
         _ => "أنت وكيل متخصص في Leo. أجب عن الجزء المحدد فقط، ولا تنفذ أي إجراء على الجهاز.",
-    };
-    role
+    }
 }
 
 fn choose_final_output(results: &[AgentStepResult]) -> String {

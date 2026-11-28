@@ -362,14 +362,14 @@ impl AgentRouter {
             selected.push("verifier");
         }
 
-        selected.retain(|id| self.catalog.contains(*id));
+        selected.retain(|id| self.catalog.contains(id));
         selected.dedup();
 
         let selected_names = selected
             .iter()
             .map(|id| {
                 self.catalog
-                    .get(*id)
+                    .get(id)
                     .map(|agent| agent.name.as_str())
                     .unwrap_or(*id)
             })
@@ -377,7 +377,7 @@ impl AgentRouter {
         let rationale = if selected.len() == 1 && selected[0] == "general" {
             "لم يتم تحديد تخصص متخصص؛ سيستخدم ليو المساعد العام لتجنب إشراك وكلاء غير ضروريين."
                 .to_owned()
-        } else if selected.iter().any(|id| *id == "planner") {
+        } else if selected.contains(&"planner") {
             "الطلب يتضمن عدة خطوات أو مجالات؛ سينسق المخطط أصغر فريق متخصص مناسب.".to_owned()
         } else {
             format!(
