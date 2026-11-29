@@ -55,6 +55,7 @@ if [[ "${SCAFFOLD_READY}" != "1" ]]; then
 fi
 python3 - <<'PY_ANDROID'
 from pathlib import Path
+import re
 path = Path("android/app/build.gradle.kts")
 text = path.read_text(encoding="utf-8")
 text = text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
@@ -68,6 +69,26 @@ if "minSdk = 28" not in text:
 if 'ndkVersion = "30.0.16248370"' not in text:
     raise SystemExit("Unable to pin the Android Gradle runner to NDK 30.0.16248370.")
 
+# The qualification APK must not inherit 32-bit or emulator ABIs from a
+# transitive AAR. Restrict Android packaging explicitly, not only Flutter's
+# --target-platform flag.
+if 'abiFilters += "arm64-v8a"' not in text:
+    default_config = re.search(r"(?m)^(?P<indent>\s*)defaultConfig\s*\{\s*$", text)
+    if default_config is None:
+        raise SystemExit("Unable to locate defaultConfig to pin the Android ABI filter.")
+    indent = default_config.group("indent") + "    "
+    abi_block = (
+        f"\n{indent}ndk {{\n"
+        f"{indent}    abiFilters += \"arm64-v8a\"\n"
+        f"{indent}}}\n"
+    )
+    text = text[:default_config.end()] + abi_block + text[default_config.end():]
+# Fail closed if a future Flutter template or plugin setup adds another ABI.
+abi_filter_values = re.findall(r"(?m)^\s*abiFilters\s*\+=\s*\"([^\"]+)\"\s*$", text)
+if abi_filter_values != ["arm64-v8a"]:
+    raise SystemExit("Android runner must package exactly the arm64-v8a ABI.")
+path.write_text(text, encoding="utf-8")
+
 # This project still has Android modules that apply the Kotlin Gradle Plugin
 # and use the legacy AGP DSL. AGP 9 defaults to built-in Kotlin; explicitly
 # retain Flutter's temporary compatibility mode until every plugin migrates.
@@ -75,7 +96,6 @@ gradle_properties = Path("android/gradle.properties")
 if not gradle_properties.is_file():
     raise SystemExit("android/gradle.properties is missing after Flutter runner generation.")
 properties_text = gradle_properties.read_text(encoding="utf-8")
-import re
 for key in ("android.builtInKotlin", "android.newDsl"):
     properties_text = re.sub(rf"(?m)^\s*{re.escape(key)}\s*=.*(?:\n|$)", "", properties_text)
 properties_text = properties_text.rstrip() + "\nandroid.builtInKotlin=false\nandroid.newDsl=false\n"

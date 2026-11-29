@@ -76,6 +76,9 @@ android {
     defaultConfig {
         applicationId = "ai.leo.leo_app"
         minSdk = 28
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 }
 '''
@@ -158,6 +161,7 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("LEO_ANDROID_BUILD_MODE", script)
         self.assertIn("release", script)
         runner_script = (ROOT / "scripts/prepare_android_runner.sh").read_text(encoding="utf-8")
+        self.assertIn('abiFilters += "arm64-v8a"', runner_script)
         self.assertIn("verify_android_runner.py", runner_script)
         self.assertIn("android/gradle/wrapper/gradle-wrapper.jar", runner_script)
 
@@ -271,6 +275,21 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("Gradle=9.3.1", checks)
         self.assertIn("legacy KGP/AGP DSL compatibility enabled", checks)
         self.assertIn("NDK=30.0.16248370", checks)
+        self.assertIn("ABI=arm64-v8a only", checks)
+
+    def test_runner_validation_requires_arm64_only_native_packaging(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_dir = create_runner_fixture(Path(temp_dir))
+            gradle_file = app_dir / "android/app/build.gradle.kts"
+            gradle = gradle_file.read_text(encoding="utf-8").replace(
+                'abiFilters += "arm64-v8a"', 'abiFilters += "armeabi-v7a"'
+            )
+            gradle_file.write_text(gradle, encoding="utf-8")
+            with self.assertRaisesRegex(
+                AndroidRunnerValidationError,
+                "exactly the arm64-v8a ABI",
+            ):
+                validate_android_runner(app_dir)
 
     def test_runner_validation_rejects_corrupt_or_non_executable_gradle_wrapper(self):
         with tempfile.TemporaryDirectory() as temp_dir:

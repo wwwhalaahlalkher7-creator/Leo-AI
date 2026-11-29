@@ -27,6 +27,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // This CI artifact is an ARM64-only qualification build. Filter every
+        // transitive AAR/JNI dependency as well as Flutter's own engine libs.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {

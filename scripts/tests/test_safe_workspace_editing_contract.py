@@ -138,6 +138,10 @@ class SafeWorkspaceEditingContractTests(unittest.TestCase):
         self.assertIn("control-character", plugin)
         cmake = read("packages/leo_platform_capabilities/windows/CMakeLists.txt")
         self.assertIn("bcrypt", cmake)
+        self.assertIn(
+            "target_include_directories(leo_platform_capabilities_plugin PUBLIC",
+            cmake,
+        )
 
     def test_rust_proposal_validation_is_role_scoped_and_strictly_bounded(self):
         execution = read("core/orchestration/src/execution.rs")

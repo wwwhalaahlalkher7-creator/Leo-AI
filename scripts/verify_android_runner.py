@@ -171,6 +171,13 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         is not None,
         "Android Gradle runner must use the same pinned NDK 30.0.16248370 as the native adapter.",
     )
+    abi_filters = re.findall(
+        r'(?m)^\s*abiFilters\s*\+=\s*"([^"]+)"\s*$', gradle
+    )
+    _require(
+        abi_filters == ["arm64-v8a"],
+        "Android app must restrict packaged native libraries to exactly the arm64-v8a ABI.",
+    )
 
     manifest = _parse_xml(manifest_file)
     application = manifest.find("application")
@@ -284,6 +291,7 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         f"Gradle={'.'.join(map(str, gradle_version))}",
         "legacy KGP/AGP DSL compatibility enabled",
         "NDK=30.0.16248370",
+        "ABI=arm64-v8a only",
         "application backup disabled",
         "SharedPreferences excluded from cloud/device backup",
         "no broad storage/package-visibility permissions",
