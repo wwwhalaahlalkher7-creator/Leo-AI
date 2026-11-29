@@ -160,7 +160,9 @@ class _LeoSplashScreenState extends State<LeoSplashScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        CustomPaint(painter: _CosmosPainter(t: t, bloom: bloom)),
+        CustomPaint(
+          painter: _CosmosPainter(t: t, bloom: bloom),
+        ),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
