@@ -18,7 +18,20 @@ esac
 
 # Scripts are tracked as mode 100644, so always invoke them through bash.
 bash "${ROOT_DIR}/scripts/prepare_android_runner.sh"
-bash "${ROOT_DIR}/scripts/generate_bridge.sh"
+if [[ "${LEO_SKIP_BRIDGE_GENERATION:-0}" == "1" ]]; then
+  for generated_file in \
+    "${ROOT_DIR}/core/bridge/src/frb_generated.rs" \
+    "${ROOT_DIR}/apps/leo_app/lib/src/rust/frb_generated.dart" \
+    "${ROOT_DIR}/apps/leo_app/lib/src/rust/frb_generated.io.dart" \
+    "${ROOT_DIR}/apps/leo_app/lib/src/rust/frb_generated.web.dart"; do
+    if [[ ! -s "${generated_file}" ]]; then
+      echo "ERROR: Generated Flutter Rust Bridge file is missing: ${generated_file}" >&2
+      exit 2
+    fi
+  done
+else
+  bash "${ROOT_DIR}/scripts/generate_bridge.sh"
+fi
 bash "${ROOT_DIR}/scripts/build_android_native.sh"
 
 mkdir -p "${APP_DIR}/android/app/src/main/jniLibs/arm64-v8a"

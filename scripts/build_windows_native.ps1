@@ -26,6 +26,9 @@ cmake -S (Join-Path $RootDir 'native/llama') `
     -B $BuildDir `
     -A x64 `
     -DCMAKE_BUILD_TYPE=Release `
+    -DCMAKE_C_COMPILER_LAUNCHER=sccache `
+    -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
+    -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
     "-DLLAMA_CPP_SOURCE_DIR=$LlamaSourceDir" `
     -DBUILD_SHARED_LIBS=OFF `
     -DLLAMA_BUILD_IS_DEV=OFF `

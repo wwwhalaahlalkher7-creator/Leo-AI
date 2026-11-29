@@ -80,6 +80,18 @@ android {
             abiFilters += "arm64-v8a"
         }
     }
+    packaging {
+        jniLibs {
+            excludes += setOf(
+                "**/armeabi/**",
+                "**/armeabi-v7a/**",
+                "**/mips/**",
+                "**/mips64/**",
+                "**/x86/**",
+                "**/x86_64/**"
+            )
+        }
+    }
 }
 '''
     (android_app / "build.gradle.kts").write_text(gradle, encoding="utf-8")
@@ -156,12 +168,16 @@ class AndroidQualificationContractTests(unittest.TestCase):
         script = (ROOT / "scripts/build_android_app.sh").read_text(encoding="utf-8")
         self.assertIn("prepare_android_runner.sh", script)
         self.assertIn("generate_bridge.sh", script)
+        self.assertIn("LEO_SKIP_BRIDGE_GENERATION", script)
+        self.assertIn("frb_generated.io.dart", script)
         self.assertIn("build_android_native.sh", script)
         self.assertIn("verify_android_apk.py", script)
         self.assertIn("LEO_ANDROID_BUILD_MODE", script)
         self.assertIn("release", script)
         runner_script = (ROOT / "scripts/prepare_android_runner.sh").read_text(encoding="utf-8")
         self.assertIn('abiFilters += "arm64-v8a"', runner_script)
+        self.assertIn('non_arm64_abis = ("armeabi", "armeabi-v7a", "mips", "mips64", "x86", "x86_64")', runner_script)
+        self.assertIn('required_excludes = tuple(f"**/{abi}/**" for abi in non_arm64_abis)', runner_script)
         self.assertIn("verify_android_runner.py", runner_script)
         self.assertIn("android/gradle/wrapper/gradle-wrapper.jar", runner_script)
 
@@ -189,7 +205,7 @@ class AndroidQualificationContractTests(unittest.TestCase):
     def test_android_qualification_job_requires_reproducible_committed_locks(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         android_job = workflow.split("  android-app:", 1)[1].split("  windows-app:", 1)[0]
-        self.assertIn("needs: full-stack", android_job)
+        self.assertIn("needs: [foundation, full-stack]", android_job)
         self.assertIn("Require committed reproducible dependency lockfiles", android_job)
         self.assertIn("LEO_REQUIRE_LOCKFILES: '1'", android_job)
         bridge = (ROOT / "scripts/generate_bridge.sh").read_text(encoding="utf-8")
@@ -275,7 +291,7 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("Gradle=9.3.1", checks)
         self.assertIn("legacy KGP/AGP DSL compatibility enabled", checks)
         self.assertIn("NDK=30.0.16248370", checks)
-        self.assertIn("ABI=arm64-v8a only", checks)
+        self.assertTrue(any(item.startswith("ABI=arm64-v8a only") for item in checks))
 
     def test_runner_validation_requires_arm64_only_native_packaging(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -288,6 +304,20 @@ class AndroidQualificationContractTests(unittest.TestCase):
             with self.assertRaisesRegex(
                 AndroidRunnerValidationError,
                 "exactly the arm64-v8a ABI",
+            ):
+                validate_android_runner(app_dir)
+
+    def test_runner_validation_requires_excluding_non_arm64_transitive_jni_libraries(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_dir = create_runner_fixture(Path(temp_dir))
+            gradle_file = app_dir / "android/app/build.gradle.kts"
+            gradle = gradle_file.read_text(encoding="utf-8").replace(
+                '\"**/armeabi-v7a/**\",', "", 1
+            )
+            gradle_file.write_text(gradle, encoding="utf-8")
+            with self.assertRaisesRegex(
+                AndroidRunnerValidationError,
+                "exclude transitive JNI libraries.*armeabi-v7a",
             ):
                 validate_android_runner(app_dir)
 

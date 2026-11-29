@@ -686,8 +686,8 @@ EncodableValue ApplyWorkspaceWrite(const EncodableMap& args) {
             : "Post-write verification failed and automatic rollback needs manual attention")}});
   }
   const bool backup_removed = !exists || DeleteFileW(backup.c_str()) != 0;
-  const auto token = GetString(args, "workspaceToken");
-  g_workspace_roots.erase(token);
+  const auto workspace_token = GetString(args, "workspaceToken");
+  g_workspace_roots.erase(workspace_token);
   EncodableMap response{
       {EncodableValue("success"), EncodableValue(true)},
       {EncodableValue("created"), EncodableValue(!exists)},

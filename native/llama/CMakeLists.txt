@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
+# sccache MSVC integration uses embedded debug information with CMP0141.
+# Keep compatibility with the pinned CMake 3.22 Android toolchain.
+if(POLICY CMP0141)
+    cmake_policy(SET CMP0141 NEW)
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "Embedded" CACHE STRING "Cacheable embedded MSVC debug information" FORCE)
+endif()
 project(leo_llama_backend LANGUAGES C CXX)
 
 if(NOT DEFINED LLAMA_CPP_SOURCE_DIR OR NOT EXISTS "${LLAMA_CPP_SOURCE_DIR}/CMakeLists.txt")

@@ -87,6 +87,27 @@ if 'abiFilters += "arm64-v8a"' not in text:
 abi_filter_values = re.findall(r"(?m)^\s*abiFilters\s*\+=\s*\"([^\"]+)\"\s*$", text)
 if abi_filter_values != ["arm64-v8a"]:
     raise SystemExit("Android runner must package exactly the arm64-v8a ABI.")
+
+# Some transitive AARs package JNI libraries for every ABI even when Flutter
+# targets only ARM64. Exclude those directories at the AGP packaging layer.
+non_arm64_abis = ("armeabi", "armeabi-v7a", "mips", "mips64", "x86", "x86_64")
+required_excludes = tuple(f"**/{abi}/**" for abi in non_arm64_abis)
+if "packaging {" not in text:
+    android_open = re.search(r"(?m)^android\s*\{\s*$", text)
+    if android_open is None:
+        raise SystemExit("Unable to locate android block for JNI ABI packaging exclusions.")
+    block = (
+        "\n    packaging {\n"
+        "        jniLibs {\n"
+        "            excludes += setOf(\n"
+        + "".join(f'                "{pattern}",\n' for pattern in required_excludes)
+        + "            )\n        }\n    }\n"
+    )
+    text = text[:android_open.end()] + block + text[android_open.end():]
+else:
+    missing = [pattern for pattern in required_excludes if f'"{pattern}"' not in text]
+    if missing:
+        raise SystemExit("Existing Android packaging block is missing required JNI ABI exclusions: " + ", ".join(missing))
 path.write_text(text, encoding="utf-8")
 
 # This project still has Android modules that apply the Kotlin Gradle Plugin

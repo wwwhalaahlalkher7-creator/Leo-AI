@@ -95,7 +95,7 @@ class FlutterRustBridgePathTests(unittest.TestCase):
         self.assertIn("run: bash scripts/build_android_app.sh", ci)
         self.assertFalse(bootstrap_path.exists())
         self.assertIn("cargo install cargo-expand --version 1.0.126 --locked", ci)
-        self.assertIn("needs: foundation", ci)
+        self.assertIn("needs: [foundation, full-stack]", ci)
         self.assertIn("cargo test --workspace --locked", ci)
         self.assertIn("cargo clippy --workspace --all-targets --locked", ci)
         self.assertIn("ANDROID_NDK_LATEST_HOME", ci)

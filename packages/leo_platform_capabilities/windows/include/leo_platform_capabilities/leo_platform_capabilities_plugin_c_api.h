@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-FLUTTER_PLUGIN_EXPORT void LeoPlatformCapabilitiesPluginCApiRegisterWithRegistrar(
+void LeoPlatformCapabilitiesPluginCApiRegisterWithRegistrar(
     FlutterDesktopPluginRegistrarRef registrar);
 
 #ifdef __cplusplus

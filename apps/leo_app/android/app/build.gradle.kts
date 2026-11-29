@@ -5,6 +5,21 @@ plugins {
 }
 
 android {
+    packaging {
+        jniLibs {
+            // Prevent transitive AARs (for example package:jni) from marking
+            // this ARM64-only app as compatible with unsupported 32-bit/x86 ABIs.
+            excludes += setOf(
+                "**/armeabi/**",
+                "**/armeabi-v7a/**",
+                "**/mips/**",
+                "**/mips64/**",
+                "**/x86/**",
+                "**/x86_64/**",
+            )
+        }
+    }
+
     namespace = "ai.leo.leo_app"
     compileSdk = 36
     ndkVersion = "30.0.16248370"

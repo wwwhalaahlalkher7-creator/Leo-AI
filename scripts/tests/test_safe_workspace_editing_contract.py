@@ -134,6 +134,12 @@ class SafeWorkspaceEditingContractTests(unittest.TestCase):
         self.assertIn("MoveFileExW", plugin)
         self.assertIn("Post-write verification failed", plugin)
         self.assertIn("backup_removed", plugin)
+        apply_write = plugin.split("EncodableValue ApplyWorkspaceWrite", 1)[1].split("bool HasNoUriControls", 1)[0]
+        self.assertEqual(apply_write.count("const auto token = NewWorkspaceToken();"), 1)
+        self.assertIn('const auto workspace_token = GetString(args, "workspaceToken");', apply_write)
+        c_api = read("packages/leo_platform_capabilities/windows/include/leo_platform_capabilities/leo_platform_capabilities_plugin_c_api.h")
+        self.assertIn("void LeoPlatformCapabilitiesPluginCApiRegisterWithRegistrar(", c_api)
+        self.assertNotIn("FLUTTER_PLUGIN_EXPORT", c_api)
         self.assertIn("CountUnicodeCodePoints", plugin)
         self.assertIn("control-character", plugin)
         cmake = read("packages/leo_platform_capabilities/windows/CMakeLists.txt")

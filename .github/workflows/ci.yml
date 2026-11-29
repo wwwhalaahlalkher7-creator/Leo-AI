@@ -29,7 +29,6 @@ jobs:
         run: python -m unittest discover -s scripts/tests -v
 
   full-stack:
-    needs: foundation
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -40,11 +39,23 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android,x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-full-stack
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
+      - name: Cache pinned Rust code-generation tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-expand
+            ~/.cargo/bin/flutter_rust_bridge_codegen
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: ubuntu-rust-codegen-cargo-expand-1.0.126-frb-2.13.0
       - name: Install pinned cargo-expand required by FRB
         run: cargo install cargo-expand --version 1.0.126 --locked
       - name: Verify pinned cargo-expand
@@ -111,10 +122,12 @@ jobs:
 
   android-app:
     name: Android ARM64 debug + release qualification build
-    needs: full-stack
+    needs: [foundation, full-stack]
     runs-on: ubuntu-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
+      SCCACHE_GHA_ENABLED: 'true'
+      SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -126,6 +139,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -140,6 +154,8 @@ jobs:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
+      - name: Configure native compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Install pinned Android SDK, NDK and CMake
         shell: bash
         run: |
@@ -150,15 +166,25 @@ jobs:
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_LATEST_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
-      - name: Install Ninja and native build tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - name: Install pinned cargo-expand required by FRB
-        run: cargo install cargo-expand --version 1.0.126 --locked
-      - name: Verify pinned cargo-expand
+      - name: Ensure Ninja is available
         shell: bash
-        run: test "$(cargo expand --version | tail -n 1 | tr -d '\r')" = "cargo-expand 1.0.126"
-      - name: Install pinned Flutter Rust Bridge generator
-        run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          fi
+      - name: Download generated Flutter Rust Bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: leo-frb-generated-bindings
+          path: .
+      - name: Verify generated bridge files
+        shell: bash
+        run: |
+          test -s core/bridge/src/frb_generated.rs
+          test -s apps/leo_app/lib/src/rust/frb_generated.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
       - name: Checkout pinned llama.cpp source
         uses: actions/checkout@v4
         with:
@@ -168,7 +194,11 @@ jobs:
       - name: Build and verify Android ARM64 debug + release APKs
         env:
           LEO_ANDROID_BUILD_MODE: both
+          LEO_SKIP_BRIDGE_GENERATION: '1'
         run: bash scripts/build_android_app.sh
+      - name: Show native compiler cache statistics
+        shell: bash
+        run: sccache --show-stats
       - name: Upload Android ARM64 qualification APKs and native checksums
         uses: actions/upload-artifact@v4
         with:
@@ -183,10 +213,12 @@ jobs:
 
   windows-app:
     name: Windows x64 debug application + local native runtime
-    needs: full-stack
+    needs: [foundation, full-stack]
     runs-on: windows-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
+      SCCACHE_GHA_ENABLED: 'true'
+      SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -202,6 +234,8 @@ jobs:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
+      - name: Configure native compiler cache
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Checkout pinned llama.cpp source
         uses: actions/checkout@v4
         with:
@@ -239,6 +273,9 @@ jobs:
       - name: Build Windows x64 native llama.cpp backend
         shell: pwsh
         run: ./scripts/build_windows_native.ps1
+      - name: Show native compiler cache statistics
+        shell: pwsh
+        run: sccache --show-stats
       - name: Build Windows x64 debug application
         working-directory: apps/leo_app
         run: flutter build windows --debug

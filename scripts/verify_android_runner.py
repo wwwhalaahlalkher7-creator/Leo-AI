@@ -178,6 +178,13 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         abi_filters == ["arm64-v8a"],
         "Android app must restrict packaged native libraries to exactly the arm64-v8a ABI.",
     )
+    non_arm64_abis = ("armeabi", "armeabi-v7a", "mips", "mips64", "x86", "x86_64")
+    for abi in non_arm64_abis:
+        pattern = f"**/{abi}/**"
+        _require(
+            f'"{pattern}"' in gradle,
+            f"Android packaging must exclude transitive JNI libraries for unsupported ABI {abi}.",
+        )
 
     manifest = _parse_xml(manifest_file)
     application = manifest.find("application")
@@ -291,7 +298,7 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         f"Gradle={'.'.join(map(str, gradle_version))}",
         "legacy KGP/AGP DSL compatibility enabled",
         "NDK=30.0.16248370",
-        "ABI=arm64-v8a only",
+        "ABI=arm64-v8a only (non-ARM64 transitive JNI libraries excluded)",
         "application backup disabled",
         "SharedPreferences excluded from cloud/device backup",
         "no broad storage/package-visibility permissions",
