@@ -1,7 +1,7 @@
 {
   "product": "Leo AI",
   "application_name": "Leo",
-  "current_version": "v0.27.0",
+  "current_version": "v0.30.0",
   "current_channel": "ALPHA",
   "format": "vMAJOR.MINOR.PATCH",
   "custom_policy": true,
@@ -50,7 +50,8 @@
     "Documentation-only edits do not change the application version unless app content, configuration, assets or packaging changes.",
     "Signing an unchanged binary does not itself require a public version bump.",
     "Replacing the actual application icon is an app-resource change and increments MINOR unless the exact asset was already part of the tested candidate.",
-    "Flutter pubspec uses MAJOR.MINOR.PATCH+BUILD; BUILD is separate platform build metadata, not a fourth public version component. Increment it only when producing a new installable binary that requires a monotonically increasing platform build number."
+    "Flutter pubspec uses MAJOR.MINOR.PATCH+BUILD; BUILD is separate platform build metadata, not a fourth public version component. Increment it only when producing a new installable binary that requires a monotonically increasing platform build number.",
+    "An out-of-order milestone version jump is allowed only when the exact from/to transition and deferred milestone IDs are recorded in milestone_sequence_exceptions and validated with --kind milestone; deferred workstream IDs must never downgrade the public version."
   ],
   "source_of_truth": {
     "version_file": "config/VERSION",
@@ -85,6 +86,17 @@
     {
       "change": "Add a new feature",
       "version": "v1.1.0"
+    }
+  ],
+  "milestone_sequence_exceptions": [
+    {
+      "from": "v0.27.0",
+      "to": "v0.30.0",
+      "skipped_versions": [
+        "v0.28.0",
+        "v0.29.0"
+      ],
+      "reason": "User-approved 2026-11-29 schedule change: Android and Windows physical qualification milestones are deferred until after the first v1.0.0 RELEASE; v0.30.0 Alpha integration freeze is active now. The skipped identifiers remain post-release workstream IDs and must not be used to downgrade the public version."
     }
   ]
 }

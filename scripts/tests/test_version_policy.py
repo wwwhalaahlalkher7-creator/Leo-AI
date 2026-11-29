@@ -28,6 +28,16 @@ class VersionPolicyTests(unittest.TestCase):
     def test_major_bump_resets_minor_and_patch(self):
         MODULE.validate_bump("v0.9.8", "v1.0.0", "major")
 
+    def test_user_approved_deferred_milestone_jump(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = json.loads((root / "config/version_policy.json").read_text(encoding="utf-8"))
+        MODULE.validate_bump("v0.27.0", "v0.30.0", "milestone", policy)
+
+    def test_rejects_unapproved_milestone_jump(self):
+        policy = {"milestone_sequence_exceptions": []}
+        with self.assertRaisesRegex(ValueError, "not explicitly approved"):
+            MODULE.validate_bump("v0.27.0", "v0.31.0", "milestone", policy)
+
     def test_rejects_wrong_patch_bump(self):
         with self.assertRaises(ValueError):
             MODULE.validate_bump("v0.1.0", "v0.2.0", "patch")

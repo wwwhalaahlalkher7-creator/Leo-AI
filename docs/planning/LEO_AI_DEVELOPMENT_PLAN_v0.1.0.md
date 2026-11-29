@@ -3,10 +3,10 @@
 **Product:** Leo AI
 **Application:** Leo
 **Starting milestone:** **Leo Alpha v0.1.0**
-**Current implementation:** **Leo Alpha v0.27.0 (source implementation; platform validation pending)**
-**Plan revision:** 0.1.0
-**Status:** Approved planning baseline; implementation is in progress. Current source version: v0.27.0 Alpha. Android and Windows native inference/voice runtime still require successful CI builds and physical-device smoke tests.
-**Date:** 2026-11-18
+**Current implementation:** **Leo Alpha v0.30.0 (Alpha integration-freeze milestone in progress; physical Android/Windows qualification deferred)**
+**Plan revision:** 0.2.0
+**Status:** Approved planning baseline with user-approved schedule change dated 2026-11-29. v0.28 Android and v0.29 Windows qualification are deferred until after the first v1.0.0 RELEASE; v0.30 integration freeze is active. CI run 46263304074 passed all four jobs on the preceding v0.27.0 baseline; the v0.30.0 source must pass CI again. No physical platform qualification is claimed.
+**Date:** 2026-11-29
 
 ---
 
@@ -54,6 +54,7 @@ The lifecycle stage is recorded separately from the numeric application version.
 - **Release is the finalization phase.** The official final icon and final signing are performed here. A prepared icon concept may be reviewed earlier, but the production icon is not considered final until the Release gate.
 - The stage label can change while the numeric version stays the same when the application contents have not changed. For example, the same tested `v1.0.0` build may move from Beta candidate to Release candidate if no app files or behavior are altered.
 - If a Release-stage change modifies app resources or behavior (for example, replacing the actual icon asset), the numeric version must be bumped under the version policy before the new artifact is issued.
+- **Approved sequencing exception (2026-11-29):** the original v0.28 Android and v0.29 Windows physical qualification milestones are deferred until after the first v1.0.0 RELEASE. v0.30.0 is active now for automated integration, security/privacy/dependency review and release readiness. This exception does not convert CI builds into physical qualification; release artifacts and notes must disclose the remaining platform-validation gap.
 
 ---
 
@@ -693,40 +694,78 @@ Python source/architecture contract tests, version checks and source-archive int
 
 **v0.27.0 exit criteria:** CI must pass Dart format/analyze/tests, Rust format/test/clippy and FRB generation. Physical tests must exercise context fit/compaction with real tokenizers, tool-cycle preservation, Stop before/during/after native start, low-memory failure without a crash, load/unload contention, model switching, long conversations, background/route disposal and opt-in benchmark privacy/retention.
 
-## 29. Remaining Alpha roadmap
+## 29. Remaining Alpha roadmap and approved execution order
 
-The following are planned milestones, not completed features. The order may be adjusted only when integration or security evidence shows that a prerequisite must move earlier. Every Alpha milestone remains subject to source tests and actual Android/Windows CI qualification.
+On 2026-11-29, the user approved a schedule change: postpone the original `v0.28.0` Android and `v0.29.0` Windows physical qualification milestones until after the first `v1.0.0 RELEASE`. They remain deferred workstreams, not completed or cancelled milestones. Their identifiers are retained for traceability only; once the project is on `v1.x`, they must not be used to move the public application version backwards. Any post-release code fixes follow the `v1.x` version policy.
 
-| Version | Planned milestone | Main work and exit condition |
-|---|---|---|
-| **v0.28.0** | Android integration qualification | Complete pinned Flutter/Rust/FRB/NDK/llama.cpp pipeline; build the Android ARM64 app; test model load/inference, storage, permissions, offline operation, voice, OS capabilities and durable task/skill review on a documented device matrix. |
-| **v0.29.0** | Windows integration qualification | Complete Flutter/Rust/FRB/MSVC/CMake/llama.cpp pipeline; validate x64 DLL discovery, local inference, model/voice storage, file picker, app handoffs, permissions and task/skill review on supported Windows hosts. |
-| **v0.30.0** | Alpha integration freeze | End-to-end acceptance of v1.0.0 scope on both platforms; threat model, dependency/license review, offline regression, accessibility/localization, memory/performance gates, upgrade/uninstall testing and release-blocker triage. Alpha exits only when the coherent app builds and runs on Android and Windows. |
+The active execution order is therefore:
 
-### v1.0.0 — First coherent application and Beta entry
+| Order | Version / workstream | Status | Main work and exit condition |
+|---:|---|---|---|
+| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | End-to-end source/CI acceptance of the v1.0.0 baseline; threat model, dependency/license review, offline regression, accessibility/localization, runtime/memory/backup/recovery/privacy review, artifact integrity and release-blocker triage. Physical Android/Windows device/host matrices are explicitly excluded from this pre-release milestone and deferred. |
+| 2 | **v1.0.0 — BETA then RELEASE** | NEXT | Feature freeze, automated regression and release preparation. Release documentation must disclose that physical Android/Windows qualification remains pending. |
+| 3 | **Deferred v0.28.0 — Android qualification** | POST-RELEASE | Two-device Android matrix: model loading/inference, storage, permissions, offline operation, voice, OS capabilities, encrypted memory and durable task/skill recovery. |
+| 4 | **Deferred v0.29.0 — Windows qualification** | POST-RELEASE | Supported Windows-host matrix: x64 DLL discovery, local inference, model/voice storage, file picker, OS handoffs, secure storage, encrypted memory and task/skill recovery. |
 
-`v1.0.0` is the first integrated Leo application that builds and runs on both Android and Windows. It is the handoff from Alpha construction to Beta testing, not a declaration that every possible connector or automation target is supported. It must meet the baseline already specified in section 6, including local GGUF chat on both platforms, rich rendering, automatic specialist agents, user-controlled long-term memory, tested and reviewable declarative skills, safe OS-first capabilities, approval-gated actions, usable offline voice and offline-first behavior.
+### v0.30.0 — Alpha integration freeze (active)
+
+This milestone is an integration, audit and release-readiness pass, not a feature-expansion cycle. Its work packages are:
+
+1. Reconcile the implemented product against the v1.0.0 scope in section 6; identify missing implementations, stubs, unsupported states and misleading success messages.
+2. Re-run all automated jobs on the v0.30.0 source: version/source integrity, Python contracts, FRB generation, Dart format/analyze/tests, Rust format/tests/target checks/Clippy, Android ARM64 debug/release APK builds and Windows x64 native/debug app build.
+3. Review the threat model end-to-end: local model import and integrity, chat/session data, encrypted memory and secure keys, memory backup/restore, encrypted task checkpoints, skill import/learning, model-generated tool proposals, Capability Hub approval, native/FFI boundaries and diagnostics/logging.
+4. Review direct/transitive dependency maintenance, known security concerns, license obligations, toolchain compatibility and package-size impact; update the dependency and licensing registers where needed.
+5. Review offline-first operation and all network-dependent actions. Offline or failed network paths must not claim that an email, message, upload or other external action succeeded.
+6. Review Arabic/English localization, accessibility labels/semantics, focus/keyboard behavior, empty/error/loading states and responsive layouts using source/widget tests and available CI checks.
+7. Review context-budget correctness, cancellation and session contention, memory-pressure failures, opt-in benchmark privacy/retention, encrypted memory migration/key rotation/backup/erase and task/skill recovery contracts.
+8. Verify package contents, ABI/ELF architecture, generated native library inclusion, checksums and reproducible CI artifacts. Production signing remains a Release-stage task.
+9. Create a release-blocker ledger and a v1.0.0 handoff report that labels each item as source-reviewed, automated-test verified, CI-qualified, physically qualified or deferred/unverified.
+
+**v0.30.0 pre-release exit criteria:**
+- Version, release channel, build metadata, Flutter lockfile and Cargo lockfile are synchronized and validated.
+- Python source/architecture contracts pass.
+- Flutter Rust Bridge generation and generated-output checks pass without unexplained drift.
+- Dart format, Flutter analyze and Flutter tests pass.
+- Rust format, workspace tests, Android/Windows target checks and Clippy pass.
+- Android ARM64 debug and release APKs build and pass ZIP, ABI/ELF, alignment, required-native-library and checksum validation.
+- Windows x64 native backend and Flutter debug application build and package successfully.
+- Threat-model, privacy, dependency/license, offline, accessibility/localization and runtime-resilience reviews have evidence; no unresolved source-level critical/high finding or known data-loss/privilege-bypass/build-blocking issue is hidden.
+- Open defects have an explicit release-blocker decision, owner and follow-up.
+- Beta/Release handoff documentation explicitly lists the deferred device/host qualification and forbids a `PLATFORM QUALIFIED` claim.
+
+**Qualification boundary:** passing the pinned GitHub Actions Android/Windows jobs means `CI QUALIFIED` for those build artifacts. It does not mean the app has been exercised on physical Android devices or supported Windows hosts. `v0.30.0` must not claim platform qualification.
+
+### v1.0.0 — First coherent application and Beta/Release path
+
+`v1.0.0` remains the first integrated Leo application built for Android and Windows and the handoff from Alpha to Beta. It must meet the baseline in section 6: local GGUF chat, rich rendering, automatic specialist agents, user-controlled encrypted long-term memory, reviewed/testable declarative skills, safe OS-first capabilities, explicit action approval, useful offline voice and offline-first behavior. The project may only describe the builds as CI-qualified until the deferred physical device/host workstreams have passed.
 
 ### Beta work after v1.0.0
 
-- Change `RELEASE_CHANNEL` to `BETA` for the same tested contents; feature freeze by default.
-- Run full regression, offline, fresh-install/upgrade, performance, security, privacy, permission-revocation and accessibility tests on the device/OS matrix.
-- Issue correction-only versions as `v1.0.1`, `v1.0.2`, ... under the patch rule. A feature or app-resource change increments MINOR and requires re-running affected Beta acceptance tests.
-- Do not move to Release while any crash, data-loss, privilege-bypass, misleading-success or release-blocking compatibility issue remains open.
+- Change `RELEASE_CHANNEL` to `BETA` for the exact v0.30.0-reviewed contents; freeze feature work by default.
+- Run all automated regression, offline/source-level, performance, security, privacy, permission-policy, accessibility, package-integrity and upgrade-contract checks available before release.
+- Correction-only versions follow `v1.0.1`, `v1.0.2`, ...; feature or app-resource changes increment MINOR (for example `v1.1.0`) and require affected acceptance tests to be repeated.
+- Under the approved schedule exception, physical Android/Windows device/host qualification is not a Beta exit gate; it remains a clearly disclosed post-Release obligation. This is a deliberate deviation from the original lifecycle baseline, not evidence that the device matrix passed.
+- Any release decision before physical qualification must explicitly disclose the unverified device/host behavior and preserve the post-release qualification work as open work.
 
 ### Release work after Beta
 
-- Finalize and lock the production application icon and brand assets, produce the final Android and Windows packages, sign with production keys, verify signatures and checksums, and perform clean-install/upgrade/uninstall smoke tests.
-- If the exact production icon/resource changes after the Beta candidate, issue the resulting app contents under the next MINOR version (for example `v1.1.0`) before signing/publishing. If the final icon is already included in the tested Beta candidate and only unchanged binaries are signed, the public version need not change solely for signing; switch the channel to `RELEASE`.
-- Publish the final release notes, artifact hashes, supported platform matrix, offline/model requirements and recovery instructions. Never place signing keys in the source archive or CI logs.
+- Finalize and lock production icon/brand assets, create final Android and Windows packages, sign with production credentials, verify signatures and SHA-256 checksums, and perform available clean-install/upgrade/uninstall smoke checks.
+- Publish release notes, artifact hashes, supported platform/build matrix, offline/model requirements and recovery instructions. Clearly state that physical qualification is deferred if the v0.28/v0.29 reports do not yet exist. Never place signing keys in source archives or CI logs.
+- If the exact production icon/resource changes after the Beta candidate, issue the resulting contents under the next MINOR version before signing/publishing. Signing unchanged contents alone does not require a public version bump.
+
+### Post-Release qualification workstreams
+
+- **Deferred v0.28.0 Android:** execute the full `docs/testing/ANDROID_QUALIFICATION_PROTOCOL.md` on at least two materially different ARM64 devices. Include GGUF model load/inference, long-context compaction, cancellation, low-memory behavior, memory encryption/key lifecycle/backup, task/skill recovery, offline ASR/TTS, permissions/revocation, OS handoffs, lifecycle, upgrade and uninstall. Save a redacted report under `docs/audit/`.
+- **Deferred v0.29.0 Windows:** execute the Windows host matrix for DLL discovery/load, local inference, memory pressure/context/cancellation, file/model/voice storage, file picker and OS handoffs, secure storage, encrypted memory/backup, task/skill recovery, install/upgrade/uninstall and lifecycle. Save a redacted report under `docs/audit/`.
+- These are retained milestone/workstream identifiers, not permission to downgrade or reuse the public app version after `v1.0.0`; post-release fixes use the current `v1.x` version policy.
 
 ### Remaining count
 
-- **3 planned Alpha milestones:** `v0.28.0` through `v0.30.0`.
-- **1 first integrated application milestone:** `v1.0.0` (BETA entry).
-- **Beta correction releases:** as needed, starting at `v1.0.1`; the number is determined by actual defects, not pre-fixed.
-- **Release finalization:** after Beta exit; the public version is unchanged for signing-only changes, or increments MINOR if production app resources change.
+- **1 active Alpha milestone:** `v0.30.0` integration freeze.
+- **2 deferred post-Release qualification workstreams:** original IDs `v0.28.0` Android and `v0.29.0` Windows.
+- **1 first integrated application milestone:** `v1.0.0` (Beta/Release path).
+- **Beta correction releases:** as needed under the `v1.x` patch/minor policy.
 
-This is a gated plan. A milestone is not considered complete because source files or a UI exist; its listed exit conditions, automated CI and required physical-platform tests must pass.
+This is a gated plan. A milestone is not complete because source files or a UI exist; required evidence must exist, and source checks, CI builds and real-device/host results must never be conflated.
 
-**End of development plan — current source implementation: Leo Alpha v0.27.0.**
+**End of development plan — current active milestone: Leo Alpha v0.30.0 (IN PROGRESS).**

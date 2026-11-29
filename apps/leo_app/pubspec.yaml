@@ -1,7 +1,7 @@
 name: leo_app
 description: Leo — offline-first personal AI assistant for Android and Windows.
 publish_to: none
-version: 0.27.0+4
+version: 0.30.0+5
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

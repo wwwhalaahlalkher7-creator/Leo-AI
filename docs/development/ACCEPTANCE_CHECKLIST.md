@@ -42,6 +42,13 @@ Use this checklist for every meaningful change and milestone. A checked box mean
 - [ ] Security/privacy and dependency/license review completed.
 - [ ] Device/OS/build details and reproducible evidence recorded.
 
+## Approved deferred platform qualification exception (when applicable)
+- [ ] Approval/date and affected workstreams are recorded in the roadmap.
+- [ ] CI build evidence is separated from physical-device/host qualification evidence.
+- [ ] Release documentation discloses any deferred device/host matrix.
+- [ ] Deferred tests remain open with named follow-up workstreams and are not marked PASS.
+- [ ] Public version monotonicity is preserved; deferred historical milestone IDs do not cause a post-release downgrade.
+
 ## Closeout
 - [ ] Work log and validation report updated.
 - [ ] Roadmap status and remaining work updated.

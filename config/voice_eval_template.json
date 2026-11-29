@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "metadata": {
-    "app_version": "v0.27.0",
+    "app_version": "v0.30.0",
     "platform": "android",
     "device_class": "mid-range",
     "model": "Qwen3-ASR-0.6B-INT8",

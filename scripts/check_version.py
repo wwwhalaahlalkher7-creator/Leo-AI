@@ -20,9 +20,22 @@ def parse_version(value: str) -> tuple[int, int, int]:
     return tuple(int(part) for part in match.groups())
 
 
-def validate_bump(previous: str, next_version: str, kind: str) -> None:
+def validate_bump(previous: str, next_version: str, kind: str, policy: dict | None = None) -> None:
     old = parse_version(previous)
     new = parse_version(next_version)
+    if kind == "milestone":
+        exceptions = (policy or {}).get("milestone_sequence_exceptions", [])
+        approved = any(
+            item.get("from") == previous and item.get("to") == next_version
+            for item in exceptions
+        )
+        if not approved:
+            raise ValueError(
+                f"Milestone transition {previous} -> {next_version} is not explicitly approved in config/version_policy.json."
+            )
+        if old[0] != new[0] or new[2] != 0 or new[1] <= old[1]:
+            raise ValueError("A milestone transition must advance the same major generation and reset patch to zero.")
+        return
     expected = {
         "patch": (old[0], old[1], old[2] + 1),
         "minor": (old[0], old[1] + 1, 0),
@@ -38,7 +51,7 @@ def validate_bump(previous: str, next_version: str, kind: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", help="Previous version for a bump check")
-    parser.add_argument("--kind", choices=("patch", "minor", "major"))
+    parser.add_argument("--kind", choices=("patch", "minor", "major", "milestone"))
     parser.add_argument("--next", dest="next_version", help="Next version for a bump check")
     args = parser.parse_args()
 
@@ -82,7 +95,7 @@ def main() -> int:
         if any((args.previous, args.kind, args.next_version)):
             if not all((args.previous, args.kind, args.next_version)):
                 raise ValueError("A bump check requires --previous, --kind, and --next together.")
-            validate_bump(args.previous, args.next_version, args.kind)
+            validate_bump(args.previous, args.next_version, args.kind, policy)
 
         print(f"PASS: {version} / {channel}; pubspec, Cargo workspace and changelog are synchronized.")
         return 0

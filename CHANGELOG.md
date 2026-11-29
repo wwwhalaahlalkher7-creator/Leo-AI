@@ -1,3 +1,14 @@
+## v0.30.0 — ALPHA
+
+### Milestone kickoff — IN PROGRESS
+- Activated the Alpha integration-freeze and release-readiness milestone for the v1.0.0 application baseline.
+- Recorded the approved 2026-11-29 schedule change: original v0.28 Android and v0.29 Windows physical qualification are deferred until after the first RELEASE. Their evidence remains pending; no platform-qualified claim is made.
+- Added explicit pre-release automated/CI acceptance, security/privacy/dependency review, artifact-integrity review and Beta/Release handoff requirements.
+
+### Validation boundary
+- The previously observed GitHub Actions run 46263304074 passed all four jobs on the preceding v0.27.0 source baseline. The v0.30.0 source must pass a fresh run after these version/plan changes.
+- No real-device Android or Windows host qualification is claimed in this milestone kickoff.
+
 ## v0.27.0 — ALPHA
 
 ### Added

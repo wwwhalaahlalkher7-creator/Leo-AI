@@ -1,6 +1,6 @@
 # Android ARM64 qualification protocol — Leo v0.28.0
 
-**Status:** qualification plan and automated packaging checks are prepared; no Android build or physical-device result is claimed by this document.
+**Status (2026-11-29):** the Android ARM64 debug and release qualification build job passed in GitHub Actions run [46263304074](https://github.com/wwwhalaahlalkher7-creator/Leo-AI/actions/runs/46263304074) on the v0.27.0 baseline. This confirms CI artifact build/packaging only. Physical-device testing remains pending and, by approved schedule change, is deferred to the post-Release v0.28.0 workstream. This protocol remains the required test procedure; none of its real-device checks are marked passed by the CI run.
 
 ## 1. Required build environment
 

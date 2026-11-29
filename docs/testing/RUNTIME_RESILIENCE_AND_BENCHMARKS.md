@@ -52,4 +52,4 @@ For each device/host, record exact OS/build, CPU, RAM, model file checksum, GGUF
 
 ## Acceptance boundary
 
-A passing Python source-contract suite is not a substitute for Dart/Rust tests or a real platform build. v0.28.0 Android qualification and v0.29.0 Windows qualification must attach device/runner logs for the checks above before Alpha can be frozen in v0.30.0.
+A passing Python source-contract suite is not a substitute for Dart/Rust tests or a real platform build. The pinned GitHub Actions run 46263304074 has since passed the full-stack checks and Android/Windows app-build jobs on the v0.27.0 baseline; this remains CI build evidence only. Under the approved 2026-11-29 schedule change, the physical Android/Windows matrix in this document is deferred to post-Release workstreams v0.28.0 and v0.29.0. v0.30.0 must keep those items explicitly pending and must not claim platform qualification.

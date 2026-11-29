@@ -112,13 +112,17 @@ class AgentTaskContinuationContractTests(unittest.TestCase):
         self.assertIn("## 26. Delivered milestone — Leo Alpha v0.25.0", self.plan)
         self.assertIn("## 27. Delivered milestone — Leo Alpha v0.26.0", self.plan)
         self.assertIn("## 28. Delivered milestone — Leo Alpha v0.27.0", self.plan)
-        roadmap = self.plan.split("## 29. Remaining Alpha roadmap", 1)[1]
+        roadmap = self.plan.split("## 29. Remaining Alpha roadmap and approved execution order", 1)[1]
         alpha_table = roadmap.split("### v1.0.0", 1)[0]
         for version in (
             "v0.28.0", "v0.29.0", "v0.30.0",
             "v1.0.0", "v1.0.1", "v1.1.0",
         ):
             self.assertIn(version, roadmap)
+        self.assertIn("**ACTIVE**", roadmap)
+        self.assertIn("POST-RELEASE", roadmap)
+        self.assertIn("until after the first `v1.0.0 RELEASE`", roadmap)
+        self.assertIn("must not be used to move the public application version backwards", roadmap)
         for delivered in ("v0.23.0", "v0.24.0", "v0.27.0"):
             self.assertNotIn(delivered, alpha_table)
         self.assertIn("BETA", roadmap)

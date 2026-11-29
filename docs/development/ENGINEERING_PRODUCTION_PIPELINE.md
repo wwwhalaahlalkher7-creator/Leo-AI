@@ -1,7 +1,7 @@
 # Leo AI Engineering Production Pipeline
 
 **Applies to:** Leo AI repository, Android and Windows targets  
-**Baseline at integration:** `v0.27.0 / ALPHA`  
+**Baseline at integration:** `v0.30.0 / ALPHA`  
 **Status:** Normative development workflow. This document supplements—not replaces—the product lifecycle, version policy, architecture ADRs, milestone roadmap, and platform qualification protocol.
 
 ## 1. Authority and precedence
@@ -115,6 +115,8 @@ A change is not CI-qualified until the relevant workflow run completes successfu
 ### Gate 5 — Platform and regression qualification
 
 CI build success is not proof of runtime correctness. Follow `docs/testing/ANDROID_QUALIFICATION_PROTOCOL.md` and the current milestone's platform matrix.
+
+**Current approved exception (2026-11-29):** v0.30.0 is the active Alpha integration-freeze milestone. The user has deferred the original v0.28 Android physical-device matrix and v0.29 Windows host matrix until after the first v1.0.0 RELEASE. For v0.30, complete the source/automated/CI checks and explicitly record real-device/host checks as deferred. Do not label the project `PLATFORM QUALIFIED` or treat CI build success as runtime evidence. Any Beta/Release handoff before those tests must disclose the gap and retain the post-release workstreams.
 
 At minimum, validate relevant paths on real supported devices/hosts:
 - clean install, upgrade and restart;

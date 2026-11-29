@@ -559,7 +559,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "leo-bridge"
-version = "0.27.0"
+version = "0.30.0"
 dependencies = [
  "flutter_rust_bridge",
  "leo-capabilities",
@@ -572,7 +572,7 @@ dependencies = [
 
 [[package]]
 name = "leo-capabilities"
-version = "0.27.0"
+version = "0.30.0"
 dependencies = [
  "leo-shared",
  "rusqlite",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "leo-memory"
-version = "0.27.0"
+version = "0.30.0"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "leo-orchestration"
-version = "0.27.0"
+version = "0.30.0"
 dependencies = [
  "leo-shared",
  "serde",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "leo-runtime"
-version = "0.27.0"
+version = "0.30.0"
 dependencies = [
  "leo-shared",
  "libloading",
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "leo-shared"
-version = "0.27.0"
+version = "0.30.0"
 
 [[package]]
 name = "libc"

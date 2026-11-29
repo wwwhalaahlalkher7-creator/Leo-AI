@@ -1,53 +1,96 @@
-# Leo AI — Remaining releases after Alpha v0.27.0
+# Leo AI — Remaining milestones and release sequence
 
-**Current source:** Leo Alpha `v0.27.0`  
+**Current source:** Leo Alpha `v0.30.0` / `ALPHA`  
 **Application:** Leo  
 **Targets:** Android and Windows  
-**Status:** v0.27.0 is source-implemented. Platform qualification and physical-device validation remain pending. The milestones below are planned, not delivered.
+**Plan revision:** 2026-11-29  
+**Status:** v0.30.0 Alpha integration-freeze work is active. Android and Windows CI builds have passed on the preceding v0.27.0 baseline (workflow run [46263304074](https://github.com/wwwhalaahlalkher7-creator/Leo-AI/actions/runs/46263304074)); physical-device/host qualification is deliberately deferred until after the first `v1.0.0` RELEASE by the user's approved schedule change. The successful CI run is build evidence, not platform qualification.
 
 ## Delivered through v0.27.0
 
 The workspace includes the v0.26.0 memory privacy controls plus v0.27.0 runtime/conversation resilience: actual loaded-context diagnostics, whole-turn application-side compaction with system-policy pinning, dynamic output allowances for chat/agent continuation/recovery, opt-in metadata-only runtime benchmarks, native nonblocking model-session operations, a memory reserve check, and a Rust-to-C++ pending-cancellation handshake. Exact boundaries and unverified platform checks are recorded in the v0.27.0 work log and validation report.
 
-## Remaining Alpha milestones
+## Approved execution-order change — 2026-11-29
 
-| Version | Focus | What must be delivered |
-|---|---|---|
-| **v0.28.0** | Android qualification | Complete pinned Flutter/Rust/FRB/NDK/llama.cpp pipeline; build Android ARM64 app; test model loading/inference, storage, permissions, offline operation, voice, OS capabilities, encrypted memory and durable task/skill recovery on documented real devices. |
-| **v0.29.0** | Windows qualification | Complete Flutter/Rust/FRB/MSVC/CMake/llama.cpp pipeline; validate x64 DLL discovery, local inference, model/voice storage, file picker, OS handoffs, secure storage, encrypted memory and task/skill recovery on supported Windows hosts. |
-| **v0.30.0** | Alpha integration freeze | End-to-end v1.0.0 acceptance on both platforms; threat model, dependency/license review, offline regression, accessibility/localization, performance, memory/backup/recovery/privacy gates, upgrade/uninstall testing and release-blocker triage. |
+The user has explicitly postponed the original `v0.28.0` Android qualification and `v0.29.0` Windows qualification milestones until **after the first `v1.0.0` RELEASE**. They are deferred, not cancelled or marked complete.
 
-## First buildable application
+Their identifiers remain in the roadmap for traceability, but after `v1.0.0` has been released they are post-release qualification workstream IDs only. They must not cause the public application version to move backwards from `v1.x` to `v0.28` or `v0.29`; any post-release code correction follows the normal `v1.x` version policy. Reports and evidence must clearly separate CI build success from physical platform qualification.
 
-**`v1.0.0` — BETA entry.** This is the first coherent Leo application that builds and runs on both Android and Windows and meets the agreed baseline: local GGUF chat, rich answer rendering, automatic specialist agents, user-controlled encrypted long-term memory, reviewed and testable declarative skills, safe OS-first capabilities, explicit action approval, useful offline voice and offline-first behavior.
+## Current execution order
+
+| Order | Milestone | Status | Delivery boundary |
+|---:|---|---|---|
+| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | Integrate and audit the v1.0.0 baseline, run the complete automated pipeline, security/dependency/privacy/offline/accessibility/performance reviews, and prepare the Beta handoff. |
+| 2 | **v1.0.0 — BETA entry, then RELEASE** | NEXT | Feature freeze, automated regression and release preparation. The release documentation must disclose that real-device/host qualification remains pending. |
+| 3 | **Deferred v0.28.0 — Android qualification** | DEFERRED until after RELEASE | Complete the two-device Android matrix, including real GGUF inference, memory, voice, permissions, offline, storage/recovery and upgrade/uninstall behavior. |
+| 4 | **Deferred v0.29.0 — Windows qualification** | DEFERRED until after RELEASE | Complete supported-host tests for DLL loading, local inference, model/voice storage, file picker, OS handoffs, secure storage and task/skill recovery. |
+
+## v0.30.0 — Alpha integration freeze (active)
+
+The milestone is an integration, evidence and release-readiness pass—not a new feature cycle. It must:
+
+1. Reconcile the implemented application against the v1.0.0 product baseline and identify any missing, stubbed, misleading or unsafe behavior.
+2. Pass the complete automated CI pipeline on the v0.30.0 source: foundation, full-stack, Android ARM64 debug/release qualification builds, and Windows x64 debug/native packaging.
+3. Complete a threat-model review covering local model files, chats, memory encryption/key lifecycle, backups, task checkpoints, imported skills, tool proposals, OS permissions, native boundaries and log/diagnostic minimization.
+4. Review every direct and transitive dependency for license, maintenance, known security concerns, toolchain compatibility and package-size impact; update the dependency/license registers where evidence requires it.
+5. Review offline-first behavior and failure messaging so no online action is represented as completed while offline.
+6. Review Arabic/English localization, accessibility semantics, keyboard/focus behavior and responsive UI at source/widget-test level.
+7. Review context budgeting, cancellation, memory pressure, performance measurement privacy/retention, encrypted memory backup/restore semantics and recovery behavior.
+8. Review APK/Windows artifact contents, checksums, architecture constraints and packaging reproducibility. Production signing remains in the RELEASE stage.
+9. Produce a release-blocker ledger and explicit handoff report separating verified, CI-qualified, source-reviewed and deferred/unverified items.
+
+### v0.30.0 pre-release acceptance
+
+- [ ] Version/channel/build metadata and lockfiles are synchronized.
+- [ ] Python source/architecture contracts pass.
+- [ ] Flutter Rust Bridge generation and generated-output checks pass.
+- [ ] Dart format, Flutter analyze and Flutter tests pass.
+- [ ] Rust format, workspace tests, target checks and Clippy pass.
+- [ ] Android ARM64 debug and release APKs build and pass all ELF/ABI/packaging/checksum verifiers.
+- [ ] Windows x64 native DLL and Flutter debug application build and package successfully.
+- [ ] Threat-model and privacy review is recorded; no unresolved source-level critical/high finding remains.
+- [ ] Dependency/license and third-party package-size review is recorded.
+- [ ] Offline, accessibility/localization, runtime resilience, memory/backup/recovery and artifact-integrity reviews have evidence or explicitly tracked exceptions.
+- [ ] Release-blocker ledger has an owner/decision for every open issue; no known data-loss, privilege-bypass, misleading-success or build-blocking defect is hidden.
+- [ ] The v1.0.0 handoff and release documentation explicitly state that physical Android/Windows qualification is deferred.
+
+**v0.30.0 is not allowed to claim `PLATFORM QUALIFIED`.** The CI build jobs prove the relevant artifacts compile/package on their pinned runners, not that the app has passed real-device/host runtime tests.
+
+## Deferred v0.28.0 — Android qualification (post-release)
+
+The original Android protocol remains authoritative: `docs/testing/ANDROID_QUALIFICATION_PROTOCOL.md`. It requires at least two materially different ARM64 Android devices and evidence for installation/upgrade/uninstall, local GGUF import and inference, context/cancellation/low-memory behavior, encrypted memory and backup/key recovery, durable task/skill recovery, offline voice, permission revocation, OS handoffs and lifecycle behavior. Store a redacted report under `docs/audit/` after the tests actually run.
+
+## Deferred v0.29.0 — Windows qualification (post-release)
+
+Complete host qualification on supported Windows versions and hardware. Cover x64 DLL discovery/loading, local inference, memory/context/cancellation, model and voice storage, file picker and safe OS handoffs, secure-storage lifecycle, encrypted memory/backup, task/skill recovery, clean install/upgrade/uninstall and lifecycle/resource-pressure behavior. Store a redacted report under `docs/audit/` after the tests actually run.
+
+## v1.0.0 — First coherent application and Beta/Release path
+
+`v1.0.0` remains the first integrated Leo application built for Android and Windows. The successful CI run on 2026-11-29 established that both platform pipelines can produce qualification artifacts on the preceding source baseline. The v0.30.0 run must repeat those checks after the versioned changes. Because physical qualification has been deferred by explicit decision, neither the Beta nor Release notes may describe Android/Windows as platform-qualified; the post-release device/host workstreams remain visible risks and follow-up obligations.
 
 ## Beta cycle
 
-The channel changes to `BETA` for the tested `v1.0.0` contents. Feature work is frozen by default. Fixes use patch versions (`v1.0.1`, `v1.0.2`, ...). Any feature or app-resource change increases MINOR and repeats the affected acceptance tests. Beta ends only after device/OS matrix, offline, regression, security, privacy, key-loss recovery, backup/restore, permission-revocation, accessibility, performance and upgrade tests pass.
+- Change `RELEASE_CHANNEL` to `BETA` only for the exact v0.30.0-reviewed contents; feature work is frozen by default.
+- Run the full automated regression suite, packaging/architecture/checksum checks, source-level security/privacy reviews and all reproducible offline/runtime tests available in CI.
+- Any patch/minor change follows the version policy and repeats the affected gates.
+- Record physical Android/Windows qualification as deferred, not passed. Any release decision taken before those tests is an explicit schedule exception and must disclose the unverified device/host behavior in the release documentation.
 
 ## Release cycle
 
-The `RELEASE` channel is for final brand/icon locking, production Android and Windows packaging, signing, signature/checksum verification, clean install/upgrade/uninstall tests and publication. If the final icon is changed after the Beta candidate, that app-resource change requires a MINOR bump (for example `v1.1.0`). If the exact production icon is already present and tested in the Beta candidate, signing unchanged contents can use the same public version with `RELEASE` channel.
+The `RELEASE` channel covers final brand/icon locking, production Android and Windows packaging, signing, signature/checksum verification, clean-install smoke checks that are available, release notes and publication. Never include signing keys in the repository or CI artifacts. The release report must keep the deferred platform qualification visible until the v0.28/v0.29 workstreams are completed after release.
 
-## Remaining count
+## Remaining work count
 
-- **3 planned Alpha milestones:** `v0.28.0` through `v0.30.0`.
-- **1 first integrated application milestone:** `v1.0.0` (BETA entry).
-- **Beta correction releases:** as needed, starting at `v1.0.1`; the number is determined by actual defects, not pre-fixed.
-- **Release finalization:** after Beta exit; the public version is unchanged for signing-only changes, or increments MINOR if production app resources change.
+- **1 active Alpha milestone:** `v0.30.0` integration freeze.
+- **2 deferred post-release qualification workstreams:** original IDs `v0.28.0` Android and `v0.29.0` Windows.
+- **1 first integrated application milestone:** `v1.0.0` Beta/Release path.
+- **Beta correction releases:** as needed, following `v1.x` patch/minor rules.
 
-This is a gated plan. A milestone is not considered complete because source files or a UI exist; its listed exit conditions, automated CI and required physical-platform tests must pass.
+This remains a gated plan. A milestone is not complete because a UI or source implementation exists; evidence must be attached, and no source/CI result may be presented as a physical-device result.
 
+## Historical progress notes
 
-## Progress note — 2026-11-18
-
-Android qualification preparation has started: the workspace now pins/checks the Android NDK revision, validates the generated runner and APK packaging contract, and defines a two-device acceptance protocol. This is preparation, not completion of `v0.28.0`; no Android production build or physical-device result is available yet. Keep the current source at `v0.27.0 / ALPHA` until the Android CI and device exit gates pass.
-
-## Progress note — 2026-11-25
-
-Android qualification CI now has an explicit reproducible-dependency gate: the Android build waits for the full-stack checks, requires both lockfiles to be present and committed, and resolves Flutter/Cargo dependencies in locked mode once those files exist. The bootstrap workflow validates newly generated lockfiles before packaging them. This closes a CI policy gap; it does **not** complete Android qualification. The current supplied source still has no `apps/leo_app/pubspec.lock` or workspace `Cargo.lock`, so the Android qualification job is intentionally blocked until the generated bootstrap files are integrated. Flutter/Rust/NDK builds and the two-device functional matrix are still pending. Keep the source at `v0.27.0 / ALPHA`.
-
-
-## Progress note — 2026-11-28
-
-The Flutter `pubspec.lock` and workspace `Cargo.lock` are now present in the source tree, so the earlier missing-lockfile blocker recorded on 2026-11-25 is resolved. The one-time bootstrap workflow has been retired; the main CI workflow now owns dependency-lock validation and qualification. Android qualification itself remains pending until the full Flutter/Rust/NDK builds and the physical-device acceptance matrix pass.
+- **2026-11-18:** Android qualification preparation began: NDK pinning, generated-runner validation and a two-device protocol. This was preparation only.
+- **2026-11-25:** The lockfile/locked-resolution policy was added; the lockfile absence noted at that time was later resolved.
+- **2026-11-28:** Flutter `pubspec.lock` and workspace `Cargo.lock` were integrated and the bootstrap workflow was retired in favor of the main CI workflow.
+- **2026-11-29:** GitHub Actions run [46263304074](https://github.com/wwwhalaahlalkher7-creator/Leo-AI/actions/runs/46263304074) passed `foundation`, `full-stack`, Android ARM64 debug/release qualification build, and Windows x64 native/debug application jobs. This is CI build qualification on the run's source, not physical platform qualification. The user-approved schedule change deferred v0.28 and v0.29 until after the first RELEASE and activated v0.30.

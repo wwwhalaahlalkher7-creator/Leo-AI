@@ -31,7 +31,7 @@ class OfflineVoiceContractTests(unittest.TestCase):
         version = source("config/VERSION").strip()
         build = source("config/BUILD_NUMBER").strip()
         self.assertEqual(source("config/RELEASE_CHANNEL").strip(), "ALPHA")
-        self.assertEqual(build, "4")
+        self.assertEqual(build, "5")
         self.assertIn(f"version: {version.removeprefix('v')}+{build}", self.pubspec)
         self.assertRegex(self.pubspec, r"(?m)^\s+sherpa_onnx:\s*2\.0\.1\s*$")
         self.assertRegex(self.pubspec, r"(?m)^\s+record:\s*7\.2\.0\s*$")
