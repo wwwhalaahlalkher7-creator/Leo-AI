@@ -161,9 +161,11 @@ class OfflineVoiceContractTests(unittest.TestCase):
         script = source("scripts/prepare_windows_runner.ps1")
         workflow = source(".github/workflows/ci.yml")
         self.assertIn("CMake 3.15+", script)
-        self.assertIn("cmake_minimum_required(VERSION 3.15)", script)
-        self.assertIn("cmake_policy(VERSION 3.15...$2)", script)
-        self.assertIn("cmake_policy(SET CMP0091 NEW)", script)
+        self.assertIn("configure_windows_release_cmake.py", script)
+        configurator = source("scripts/configure_windows_release_cmake.py")
+        self.assertIn("cmake_minimum_required(VERSION 3.15", configurator)
+        self.assertIn('"3.15"', configurator)
+        self.assertIn("cmake_policy(SET CMP0091 NEW)", configurator)
         self.assertIn("./scripts/prepare_windows_runner.ps1", workflow)
 
     def test_windows_scaffold_generation_preserves_the_committed_pub_lockfile(self):

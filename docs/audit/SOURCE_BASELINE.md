@@ -1,15 +1,15 @@
 # Source baseline — Leo Alpha v0.1.0
 
-Date: 2026-11-15. This is a historical inventory of the source ZIPs supplied at project kickoff. On 2026-11-29, the owner confirmed that the earlier local-runtime prototype was their own work and directed its archive to be removed from the current Leo tree. Only the J.A.R.V.I.R reference archive remains under `source_refs/`; the old inventory below is retained for provenance and is not a current external dependency or rights claim.
+Date: 2026-11-15. This is a historical inventory of the source ZIPs supplied at project kickoff. The owner later directed removal of the internal prototype archive, and on 2026-11-29 approved removal of the J.A.R.V.I.R reference archive as well. Neither source ZIP is stored in the current Leo tree. The metadata below is retained strictly for historical provenance; it is not a current build/runtime dependency or a grant of rights.
 
-## Immutable archive references
+## Historical archive fingerprints (metadata only; archives removed)
 
 | Source | SHA-256 | Archive file size | Extracted files | Internal app/package version | Source revision |
 |---|---|---:|---:|---|---|
 | J.A.R.V.I.R | `ad07e171884c9d01e256a76944ce337b630b3c30e658e0161f513613c70e6331` | 7,043,971 bytes | 1,017 | Flutter `0.3.2+5`; Dart `^3.12.2` | Git metadata absent from ZIP |
 | NEXUS-Beta-1.6 | `7dc6ce894fa678060db9166c443b65c53a6f7365995d1d157ae82665ccd50349` | 510,731 bytes | 274 | Flutter `2.9.0-beta.7+71`; Rust workspace `2.6.2`; Dart `>=3.13.0`; Flutter `>=3.47.0` | Git metadata absent from ZIP |
 
-The extracted tree totals 1,291 source files (J.A.R.V.I.R 1,017; NEXUS 274). Per-file sizes, SHA-256 values, proposed migration decisions, target destinations, and provisional confidence are in `MIGRATION_REGISTER.csv`.
+The historical extracted trees totaled 1,291 source files (J.A.R.V.I.R 1,017; NEXUS 274). Per-file sizes, SHA-256 values, proposed migration decisions, target destinations, and provisional confidence remain in `MIGRATION_REGISTER.csv` as audit history. No archived source tree is needed by Leo builds or runtime.
 
 ## Findings verified in source
 
@@ -44,4 +44,4 @@ The extracted tree totals 1,291 source files (J.A.R.V.I.R 1,017; NEXUS 274). Per
 | J.A.R.V.I.R Flutter analyze / tests / APK/Windows build | Not run | Flutter/Dart and platform build toolchains absent. |
 | J.A.R.V.I.R backend regression subset | **14 passed, 2 skipped** | `tests/test_session_live_state.py`: 5 passed. `tests/test_server.py`: 9 passed, 2 skipped. The complete backend suite was not run to completion and remains unverified. |
 
-No source file in either archive has been modified. The original ZIP hashes above are the integrity references.
+The source ZIPs have been removed from the current Leo package. Their historical fingerprints above are retained only to identify the snapshots described by the old audit records; they are not download references or build inputs.

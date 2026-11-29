@@ -1,6 +1,7 @@
 ## v0.30.0 — ALPHA
 
 ### Release-track adjustments — 2026-11-29
+- Removed the unused J.A.R.V.I.R reference ZIP and its checksum manifest from the current source package; replaced archive-hash verification with a CI/release guard that prevents the retired J.A.R.V.I.R and NEXUS snapshots from being reintroduced. Historical migration/audit records are retained only as provenance.
 - Replaced the obsolete chat welcome banner with accurate local-model setup instructions.
 - Confirmed Android namespace and public application ID as `ai.leo.app`, and moved the Android activity to the matching Kotlin package.
 - Declared Arabic as the only supported UI locale without deleting existing English strings or content.
@@ -9,6 +10,9 @@
 - Recorded owner confirmation that Leo is first-party source and does not require a separate internal-project license/attribution; independent third-party notices remain mandatory.
 - Added temporary post-Release follow-up and mandatory Release-experience checklists.
 - These changes prepare the Release pipeline; the channel remains `ALPHA`, and no public signed Release is claimed by this source change.
+- Fixed the Android runner preparation crash in its second standalone Python heredoc by defining the Gradle file path in that interpreter before writing it.
+- Replaced the fragile Windows Release-only CMake text rewrite with a dedicated idempotent configurator that replaces Flutter's complete nested generator-selection block, forces `Release` for both multi-config and single-config generators, and retains CMake 3.15/CMP0091 compatibility.
+- Added runtime regression coverage for both Android configuration blocks and for the Windows Flutter CMake template shape that caused the previous qualification job to fail.
 
 
 ### Milestone kickoff — IN PROGRESS

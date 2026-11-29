@@ -45,46 +45,12 @@ if (-not (Test-Path $RunnerCMake)) {
     }
 }
 
-$Content = Get-Content -Raw -Path $RunnerCMake
-$MinimumPattern = '(?m)^cmake_minimum_required\(VERSION\s+([0-9]+\.[0-9]+)\)'
-$MinimumMatch = [regex]::Match($Content, $MinimumPattern)
-if (-not $MinimumMatch.Success) { throw 'Windows CMakeLists.txt has no cmake_minimum_required declaration.' }
-$MinimumVersion = [version]$MinimumMatch.Groups[1].Value
-if ($MinimumVersion -lt [version]'3.15') {
-    $Content = ([regex]::new($MinimumPattern)).Replace($Content, 'cmake_minimum_required(VERSION 3.15)', 1)
+$Configurator = Join-Path $RootDir 'scripts/configure_windows_release_cmake.py'
+$PythonCommand = Get-Command python -ErrorAction SilentlyContinue
+if (-not $PythonCommand) {
+    throw 'Python 3 is required to configure the generated Windows CMake runner.'
 }
-
-$PolicyPattern = '(?m)^cmake_policy\(VERSION\s+([0-9]+\.[0-9]+)\.\.\.([0-9]+\.[0-9]+)\)'
-$PolicyMatch = [regex]::Match($Content, $PolicyPattern)
-if ($PolicyMatch.Success) {
-    if ([version]$PolicyMatch.Groups[1].Value -lt [version]'3.15') {
-        $Content = ([regex]::new($PolicyPattern)).Replace($Content, 'cmake_policy(VERSION 3.15...$2)', 1)
-    }
-} else {
-    $ProjectPattern = '(?m)^project\('
-    if (-not [regex]::IsMatch($Content, $ProjectPattern)) {
-        throw 'Windows CMakeLists.txt has no project() declaration for CMP0091 insertion.'
-    }
-    $Content = ([regex]::new($ProjectPattern)).Replace($Content, "cmake_policy(SET CMP0091 NEW)`r`nproject(", 1)
+& $PythonCommand.Source $Configurator $RunnerCMake
+if ($LASTEXITCODE -ne 0) {
+    throw 'Windows Release-only CMake configuration failed.'
 }
-
-if ($Content -notmatch '(?m)^cmake_minimum_required\(VERSION\s+3\.1[5-9]' -or
-    ($Content -notmatch '(?m)^cmake_policy\(VERSION\s+3\.1[5-9]\.\.\.' -and
-     $Content -notmatch '(?m)^cmake_policy\(SET CMP0091 NEW\)')) {
-    throw 'Unable to enforce CMake 3.15/CMP0091 compatibility for Windows dependencies.'
-}
-
-# This project no longer produces Windows Debug/Profile configurations.
-# Keep the Visual Studio multi-config generator limited to the production Release target.
-$ReleaseConfigurations = 'set(CMAKE_CONFIGURATION_TYPES "Release" CACHE STRING "Leo supported Windows configuration" FORCE)'
-$Content = [regex]::Replace($Content, '(?m)^\s*set\(CMAKE_CONFIGURATION_TYPES[^\r\n]*\)\s*\r?\n?', '')
-$MinimumLinePattern = '(?m)^(cmake_minimum_required\(VERSION[^\r\n]*\))'
-if (-not [regex]::IsMatch($Content, $MinimumLinePattern)) {
-    throw 'Unable to place the Release-only Windows configuration policy after cmake_minimum_required.'
-}
-$Content = ([regex]::new($MinimumLinePattern)).Replace($Content, ('$1' + "`r`n" + $ReleaseConfigurations), 1)
-if ($Content -notmatch '(?m)^set\(CMAKE_CONFIGURATION_TYPES "Release" CACHE STRING .* FORCE\)$') {
-    throw 'Windows runner is not restricted to Release configuration.'
-}
-Set-Content -Path $RunnerCMake -Value $Content -Encoding utf8
-Write-Host 'Windows runner prepared with Release-only CMake configuration and CMake >= 3.15 for audioplayers_windows.'

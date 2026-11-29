@@ -75,7 +75,7 @@ jobs:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
-      - name: Validate source archives, dependency locks and Python contracts
+      - name: Validate retired-archive guard, dependency locks and Python contracts
         shell: bash
         run: |
           set -euo pipefail

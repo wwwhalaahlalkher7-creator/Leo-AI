@@ -1,41 +1,47 @@
 #!/usr/bin/env python3
-"""Verify the immutable source ZIPs against the recorded SHA-256 manifest."""
+"""Ensure retired prototype/reference ZIPs are not reintroduced into Leo."""
 from __future__ import annotations
 
-import hashlib
 import sys
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "source_refs/SHA256SUMS.txt"
+RETIRED_ARCHIVE_NAMES = {
+    "J.A.R.V.I.R.zip",
+    "NEXUS-Beta-1.6.zip",
+}
+IGNORED_DIRECTORY_NAMES = {
+    ".git",
+    ".dart_tool",
+    "build",
+    "target",
+    "__pycache__",
+}
+
+
+def find_retired_archives(root: Path) -> list[Path]:
+    """Return any retired archive files found anywhere in the source tree."""
+    found: list[Path] = []
+    for path in root.rglob("*"):
+        relative_parts = path.relative_to(root).parts
+        if any(part in IGNORED_DIRECTORY_NAMES for part in relative_parts[:-1]):
+            continue
+        if path.is_file() and path.name in RETIRED_ARCHIVE_NAMES:
+            found.append(path)
+    return sorted(found)
 
 
 def main() -> int:
-    failures: list[str] = []
-    for line in MANIFEST.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        expected, name = line.split(maxsplit=1)
-        archive = ROOT / "source_refs" / name
-        if not archive.is_file():
-            failures.append(f"Missing source archive: {name}")
-            continue
-        actual = hashlib.sha256(archive.read_bytes()).hexdigest()
-        if actual != expected:
-            failures.append(f"SHA-256 mismatch for {name}: expected {expected}, got {actual}")
-            continue
-        with zipfile.ZipFile(archive) as source_zip:
-            bad_member = source_zip.testzip()
-        if bad_member is not None:
-            failures.append(f"Corrupt ZIP member in {name}: {bad_member}")
-            continue
-        print(f"PASS: {name} ({actual})")
-    if failures:
-        for failure in failures:
-            print(f"ERROR: {failure}", file=sys.stderr)
+    retired = find_retired_archives(ROOT)
+    if retired:
+        for path in retired:
+            print(
+                f"ERROR: retired source archive must not be present: {path.relative_to(ROOT)}",
+                file=sys.stderr,
+            )
         return 1
+
+    print("PASS: retired J.A.R.V.I.R and NEXUS source archives are absent")
     return 0
 
 

@@ -1,5 +1,7 @@
 # Licensing and notices register — pre-Release
 
+The J.A.R.V.I.R reference ZIP was removed from the current Leo source package on 2026-11-29. The historical entries below are retained because early migration records mention code/UI areas reviewed or adapted. Removing the ZIP does not itself prove that every retained source fragment is unrelated to that project; preserve applicable upstream notices for any code or assets that were actually copied/adapted, until a file-level provenance review establishes otherwise. This is separate from the owner's ownership decision for the internal Leo prototype and from licenses of independent dependencies.
+
 | Source | Evidence in supplied archive | Current finding | Migration rule |
 |---|---|---|---|
 | J.A.R.V.I.R | Root `LICENSE` | MIT text present; copyright notice belongs to Hermes Mobile. `THIRD_PARTY_NOTICES.md` says JARVIS began from `veficos/hermes-mobile` and integrates Hermes Agent. | Preserve original license and notices for any reused code; do not rebrand away attribution. Review each vendored dependency. |

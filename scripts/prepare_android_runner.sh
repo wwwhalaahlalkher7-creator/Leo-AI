@@ -84,7 +84,8 @@ rmdir "${APP_DIR}/android/app/src/debug" 2>/dev/null || true
 python3 - <<'PY_ANDROID'
 from pathlib import Path
 import re
-text = Path("android/app/build.gradle.kts").read_text(encoding="utf-8")
+gradle_file = Path("android/app/build.gradle.kts")
+text = gradle_file.read_text(encoding="utf-8")
 
 # The qualification APK must not inherit 32-bit or emulator ABIs from a
 # transitive AAR. Restrict Android packaging explicitly, not only Flutter's
@@ -125,7 +126,7 @@ else:
     missing = [pattern for pattern in required_excludes if f'"{pattern}"' not in text]
     if missing:
         raise SystemExit("Existing Android packaging block is missing required JNI ABI exclusions: " + ", ".join(missing))
-path.write_text(text, encoding="utf-8")
+gradle_file.write_text(text, encoding="utf-8")
 
 # This project still has Android modules that apply the Kotlin Gradle Plugin
 # and use the legacy AGP DSL. AGP 9 defaults to built-in Kotlin; explicitly

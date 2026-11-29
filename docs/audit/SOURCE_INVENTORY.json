@@ -80,5 +80,5 @@
     }
   ],
   "total_files": 1291,
-  "note": "Every extracted file is listed with SHA-256. Decision classifications are provisional path-based migration decisions; REVIEWED indicates the component area was checked during Alpha 0.1 baselining, not that every file has passed line-by-line code review."
+  "note": "Historical kickoff inventory only. The J.A.R.V.I.R and NEXUS source ZIP archives were removed from the current Leo source tree by owner decision; this metadata remains for audit provenance and is not a build/runtime dependency, license grant, or instruction to restore those archives. Every extracted file was inventoried historically. Decision classifications were provisional path-based migration decisions; REVIEWED indicated an area check during Alpha 0.1 baselining, not line-by-line code review."
 }

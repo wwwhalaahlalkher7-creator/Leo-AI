@@ -19,7 +19,7 @@
 |---|---|---|
 | `python scripts/check_version.py` | PASS | `config/VERSION`, channel, pubspec, Cargo workspace and changelog synchronized. |
 | `python scripts/check_version.py --previous v0.27.0 --kind milestone --next v0.30.0` | PASS | Exact skip is allowed only by the explicit policy exception documenting deferred v0.28/v0.29. |
-| `python scripts/verify_sources.py` | PASS | The retained J.A.R.V.I.R reference archive matches its pinned SHA-256. The owner-authored internal prototype archive was intentionally removed from the current tree by owner decision; it is not a distribution dependency. |
+| `python scripts/verify_sources.py` | PASS | Confirms the retired J.A.R.V.I.R and NEXUS ZIP archives are absent from the current source tree. |
 | `python scripts/check_dependency_lockfiles.py` | PASS | Cargo.lock: 130 packages; pubspec.lock: 129 packages; six Leo workspace crates and native/runtime dependencies verified. |
 | Python source/architecture suite | **238/238 PASS** | `python -m unittest discover -s scripts/tests -q`. |
 | Python scripts syntax | PASS | `python -m compileall -q scripts`. |

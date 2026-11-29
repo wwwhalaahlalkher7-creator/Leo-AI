@@ -58,10 +58,12 @@ class ReleasePipelineContractTests(unittest.TestCase):
         self.assertIn("Leo-Windows-x64.zip", package_script)
         self.assertIn("leo_llama_backend.dll", package_script)
         windows_prepare = (ROOT / "scripts/prepare_windows_runner.ps1").read_text(encoding="utf-8")
-        self.assertIn('CMAKE_CONFIGURATION_TYPES "Release"', windows_prepare)
-        self.assertIn("([regex]::new($MinimumLinePattern)).Replace", windows_prepare)
-        self.assertIn("CMAKE_CONFIGURATION_TYPES", windows_prepare)
-        self.assertIn("Release-only CMake configuration", windows_prepare)
+        windows_configurator = (ROOT / "scripts/configure_windows_release_cmake.py").read_text(encoding="utf-8")
+        self.assertIn("configure_windows_release_cmake.py", windows_prepare)
+        self.assertIn('CMAKE_CONFIGURATION_TYPES "Release"', windows_configurator)
+        self.assertIn("CONFIGURATION_BLOCK_START_RE", windows_configurator)
+        self.assertIn('set(CMAKE_BUILD_TYPE "Release"', windows_configurator)
+        self.assertIn("Release-only CMake configuration", windows_configurator)
         native_windows = (ROOT / "scripts/build_windows_native.ps1").read_text(encoding="utf-8")
         self.assertIn("-DCMAKE_CONFIGURATION_TYPES=Release", native_windows)
         self.assertIn("cmake --build $BuildDir --config Release", native_windows)
@@ -150,12 +152,23 @@ android {
         self.assertIn("LEO_ANDROID_KEYSTORE_BASE64", process)
 
     def test_first_party_ownership_and_external_notices_are_recorded(self):
-        manifest = (ROOT / "source_refs/SHA256SUMS.txt").read_text(encoding="utf-8")
         license_register = (ROOT / "docs/audit/LICENSING_REGISTER.md").read_text(encoding="utf-8")
         upstream = (ROOT / "native/llama/UPSTREAM_PIN.md").read_text(encoding="utf-8")
+        self.assertFalse((ROOT / "source_refs").exists())
+        self.assertFalse((ROOT / "source_refs/J.A.R.V.I.R.zip").exists())
         self.assertFalse((ROOT / "source_refs/NEXUS-Beta-1.6.zip").exists())
-        self.assertNotIn("NEXUS-Beta-1.6.zip", manifest)
+        self.assertIn("J.A.R.V.I.R reference ZIP was removed", license_register)
         self.assertNotIn("NEXUS", license_register)
+        verify = subprocess.run(
+            ["python", str(ROOT / "scripts/verify_sources.py")],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(verify.returncode, 0, verify.stderr)
+        self.assertIn("retired J.A.R.V.I.R and NEXUS source archives are absent", verify.stdout)
+        retired = (ROOT / "docs/audit/RETIRED_REFERENCE_ARCHIVES.md").read_text(encoding="utf-8")
+        self.assertIn("does not rewrite previous Git commits", retired)
         self.assertIn("Authored and owned by the Leo project owner", license_register)
         self.assertIn("No separate internal-project license, attribution notice", license_register)
         migration_summary = (ROOT / "docs/audit/MIGRATION_REGISTER_SUMMARY.md").read_text(encoding="utf-8")
