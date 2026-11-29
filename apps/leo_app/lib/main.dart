@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'features/chat/chat_page.dart';
+import 'features/splash/leo_splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,7 +10,11 @@ void main() {
 }
 
 class LeoApp extends StatelessWidget {
-  const LeoApp({super.key});
+  const LeoApp({super.key, this.showSplash = true});
+
+  /// Plays the animated Leo splash before opening the chat. Tests that only
+  /// care about the chat screen pass `false`.
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +50,9 @@ class LeoApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const ChatPage(),
+      home: showSplash
+          ? LeoSplashGate(builder: (_) => const ChatPage())
+          : const ChatPage(),
     );
   }
 }

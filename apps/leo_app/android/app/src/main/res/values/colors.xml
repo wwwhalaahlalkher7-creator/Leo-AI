@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Leo brand surface: launcher background and native splash background. -->
+    <color name="leo_launcher_background">#FF070B1A</color>
+</resources>

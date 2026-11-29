@@ -4,6 +4,7 @@ import 'package:leo_app/main.dart';
 import 'package:leo_app/core/chat/assistant_runtime_client.dart';
 import 'package:leo_app/core/chat/chat_repository.dart';
 import 'package:leo_app/features/chat/chat_page.dart';
+import 'package:leo_app/features/splash/leo_splash_screen.dart';
 import 'package:leo_app/core/memory/memory_repository.dart';
 import 'package:leo_app/core/skills/skill_models.dart';
 import 'package:leo_app/core/skills/skill_repository.dart';
@@ -16,7 +17,7 @@ void main() {
   });
 
   testWidgets('Leo opens with its Arabic welcome screen', (tester) async {
-    await tester.pumpWidget(const LeoApp());
+    await tester.pumpWidget(const LeoApp(showSplash: false));
     await _pumpUi(tester);
 
     expect(find.text('Leo'), findsOneWidget);
@@ -27,10 +28,37 @@ void main() {
     );
   });
 
-  testWidgets('the initial chat suggestions can fill the composer', (
+  testWidgets('Leo plays its splash, then opens the welcome screen', (
     tester,
   ) async {
     await tester.pumpWidget(const LeoApp());
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(LeoSplashScreen), findsOneWidget);
+    expect(find.byType(ChatPage), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+    await _pumpUi(tester);
+
+    expect(find.byType(LeoSplashScreen), findsNothing);
+    expect(find.text('مرحباً، أنا Leo'), findsOneWidget);
+  });
+
+  testWidgets('tapping the splash skips straight to the chat', (tester) async {
+    await tester.pumpWidget(const LeoApp());
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byType(LeoSplashScreen));
+    await _pumpUi(tester);
+
+    expect(find.byType(LeoSplashScreen), findsNothing);
+    expect(find.text('مرحباً، أنا Leo'), findsOneWidget);
+  });
+
+  testWidgets('the initial chat suggestions can fill the composer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const LeoApp(showSplash: false));
     await _pumpUi(tester);
 
     final mathematicsSuggestion = find.text('الرياضيات');

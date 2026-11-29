@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="leo_app"
+        android:label="Leo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:fullBackupContent="@xml/leo_backup_rules" android:dataExtractionRules="@xml/leo_data_extraction_rules">
         <activity
