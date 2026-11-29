@@ -110,12 +110,10 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  release-quality:
-    name: Release source, Flutter and Rust qualification
+  release-quality-contracts:
+    name: Release Python contracts and repository tests
     needs: [validate-release, generate-bridge]
     runs-on: ubuntu-latest
-    env:
-      LEO_REQUIRE_LOCKFILES: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,54 +123,109 @@ jobs:
           python-version: '3.13'
       - name: Synchronize generated version metadata
         run: python scripts/sync_version.py
+      - name: Run every Python contract test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q scripts
+          python -m unittest discover -s scripts/tests -v
+
+  release-quality-flutter:
+    name: Release Dart format, Flutter analyze and Flutter tests
+    needs: [validate-release, generate-bridge]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - name: Download generated Flutter Rust Bridge files
         uses: actions/download-artifact@v4
         with:
           name: leo-release-frb-bindings
           path: .
+      - name: Verify generated bridge files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s core/bridge/src/frb_generated.rs
+          test -s apps/leo_app/lib/src/rust/frb_generated.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
+      - name: Resolve locked Flutter dependencies
+        working-directory: apps/leo_app
+        run: flutter pub get --enforce-lockfile
+      - name: Run all Dart and Flutter quality checks
+        run: bash scripts/run_flutter_quality.sh
+
+  release-quality-rust:
+    name: Release Rust format, tests, target checks and Clippy
+    needs: [validate-release, generate-bridge]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android,x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: leo-quality-checks
-      - uses: subosito/flutter-action@v2
+      - name: Download generated Flutter Rust Bridge files
+        uses: actions/download-artifact@v4
         with:
-          flutter-version: '3.47.1'
-          channel: stable
-          cache: true
-      - name: Run Python contract tests
+          name: leo-release-frb-bindings
+          path: .
+      - name: Verify generated bridge files
         shell: bash
         run: |
           set -euo pipefail
-          python -m compileall -q scripts
-          python -m unittest discover -s scripts/tests -v
-      - name: Resolve locked Flutter dependencies
-        working-directory: apps/leo_app
-        run: flutter pub get --enforce-lockfile
-      - name: Verify Dart formatting without modifying the release source
-        working-directory: apps/leo_app
-        run: dart format --output=none --set-exit-if-changed .
-      - name: Flutter static analysis and tests
-        working-directory: apps/leo_app
+          test -s core/bridge/src/frb_generated.rs
+          test -s apps/leo_app/lib/src/rust/frb_generated.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
+      - name: Run every Rust quality check
+        run: bash scripts/run_rust_quality.sh
+
+  release-quality-gate:
+    name: Require every Release quality track to pass
+    if: always()
+    needs: [release-quality-contracts, release-quality-flutter, release-quality-rust]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject failed or skipped quality tracks
+        env:
+          PYTHON_RESULT: ${{ needs.release-quality-contracts.result }}
+          FLUTTER_RESULT: ${{ needs.release-quality-flutter.result }}
+          RUST_RESULT: ${{ needs.release-quality-rust.result }}
         shell: bash
         run: |
           set -euo pipefail
-          flutter analyze --fatal-infos
-          flutter test --reporter compact
-      - name: Rust formatting, tests, target checks and Clippy
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo fmt --all -- --check
-          cargo test --workspace --locked
-          cargo check --package leo-runtime --target aarch64-linux-android --locked
-          cargo check --package leo-runtime --target x86_64-pc-windows-msvc --locked
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+          printf 'Python contracts: %s\nFlutter quality: %s\nRust quality: %s\n' \
+            "$PYTHON_RESULT" "$FLUTTER_RESULT" "$RUST_RESULT"
+          if [[ "$PYTHON_RESULT" != success || "$FLUTTER_RESULT" != success || "$RUST_RESULT" != success ]]; then
+            echo 'Release quality gate rejected this commit: every quality track must complete successfully.' >&2
+            exit 1
+          fi
 
   android-release:
     name: Build and sign Android ARM64 Release
-    needs: [validate-release, generate-bridge]
+    needs: [validate-release, generate-bridge, release-quality-gate]
     runs-on: ubuntu-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
@@ -299,19 +352,40 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           test -x "$APKANALYZER"
           test -x "$APKSIGNER"
-          test "$("$APKANALYZER" manifest application-id "$APK")" = 'ai.leo.app'
-          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\n' "$VERIFY_OUTPUT"
-          CERT_DIGEST="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')"
-          test -n "$CERT_DIGEST" || { echo 'Unable to extract the APK signing certificate fingerprint.' >&2; exit 1; }
-          mkdir -p dist/android
-          cp "$APK" dist/android/Leo-Android-arm64.apk
-          printf '%s\n' "$CERT_DIGEST" > dist/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
-          cp apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt dist/android/ANDROID_BUILD_SHA256SUMS.txt
-          (cd dist/android && sha256sum Leo-Android-arm64.apk > SHA256SUMS.txt)
+          python scripts/verify_android_release_artifact.py \
+            --apk "$APK" \
+            --build-checksums apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt \
+            --output-dir dist/android \
+            --apkanalyzer "$APKANALYZER" \
+            --apksigner "$APKSIGNER"
       - name: Show native compiler cache statistics
         shell: bash
         run: sccache --show-stats
+      - name: Enable KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm || { echo 'KVM device is unavailable on this runner.' >&2; exit 1; }
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Clean-install and launch Android ARM64 APK on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            APK="$(find dist/android -maxdepth 1 -type f -name '*.apk' -print -quit)"
+            test -n "$APK"
+            bash scripts/smoke_android_apk.sh "$APK"
       - name: Upload signed Android Release files
         uses: actions/upload-artifact@v4
         with:
@@ -322,7 +396,7 @@ jobs:
 
   windows-release:
     name: Build Windows x64 Release package
-    needs: [validate-release, generate-bridge]
+    needs: [validate-release, generate-bridge, release-quality-gate]
     runs-on: windows-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
@@ -412,6 +486,9 @@ jobs:
           Copy-Item 'build/windows-native/x64/leo_llama_backend.dll' $Runner -Force
           Copy-Item 'build/windows-native/x64/SHA256SUMS.txt' $Runner -Force
           ./scripts/package_windows_release.ps1
+      - name: Extract and launch packaged Windows x64 application
+        shell: pwsh
+        run: ./scripts/smoke_windows_package.ps1 -PackageZip build/release/windows-x64/Leo-Windows-x64.zip
       - name: Show native compiler cache statistics
         shell: pwsh
         run: sccache --show-stats
@@ -427,7 +504,7 @@ jobs:
 
   publish-release:
     name: Assemble and publish GitHub Release
-    needs: [validate-release, release-quality, android-release, windows-release]
+    needs: [validate-release, release-quality-gate, android-release, windows-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -438,11 +515,26 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: leo-production-android
-          path: dist/release
+          path: dist/source/android
       - uses: actions/download-artifact@v4
         with:
           name: leo-production-windows
-          path: dist/release
+          path: dist/source/windows
+      - name: Verify and stage platform artifacts without checksum collisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/source/android/Leo-Android-arm64.apk
+          test -s dist/source/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
+          test -s dist/source/windows/Leo-Windows-x64.zip
+          (cd dist/source/android && sha256sum --check SHA256SUMS.txt)
+          (cd dist/source/windows && sha256sum --check SHA256SUMS.txt)
+          unzip -tq dist/source/windows/Leo-Windows-x64.zip
+          grep -Eq '^[0-9a-f]{64}$' dist/source/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
+          mkdir -p dist/release
+          cp dist/source/android/Leo-Android-arm64.apk dist/release/
+          cp dist/source/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt dist/release/
+          cp dist/source/windows/Leo-Windows-x64.zip dist/release/
       - name: Create checksums and extract release notes from VERSION
         shell: bash
         env:

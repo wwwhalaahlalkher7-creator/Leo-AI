@@ -18,7 +18,7 @@ The build executes `scripts/build_android_app.sh` and produces only `app-release
 
 ## 2. Automated gates
 
-The CI qualification job must pass all of the following:
+The CI quality gate and Android build job must both pass. Python contract tests, Dart/Flutter checks and Rust checks execute as independent tracks; a failure in one track must not suppress the results of the others. Android packaging is blocked until every quality track succeeds. The Android build then must pass all of the following:
 
 1. Version, release-channel and immutable-source checks.
 2. Python architecture/source-contract tests.
@@ -29,9 +29,10 @@ The CI qualification job must pass all of the following:
 7. Native C ABI export checks and Android ELF checks.
 8. Generated runner validation: application ID `ai.leo.app`, minSdk 28, backup disabled, SharedPreferences excluded from cloud and device transfer, and no broad storage/package-visibility permissions.
 9. Release APK ZIP integrity; required `libleo_llama_backend.so` and `libc++_shared.so`; every packaged `.so` must be 64-bit little-endian AArch64; no unexpected ABI; no bundled GGUF/ONNX/voice/model weights.
-10. Write a SHA-256 manifest for the Release APK and native adapter; upload the Release APK and checksum manifests as CI qualification artifacts.
+10. Verify the production APK signature and compare its signer SHA-256 fingerprint with the certificate for the exact production keystore alias; verify the APK checksum manifest, write the packaged APK SHA-256 manifest, and retain the certificate/checksum metadata with the CI artifact.
+11. Clean-install and launch the ARM64 APK on an API 35 x86_64 Google APIs emulator using Android ABI translation; require a live application process and resumed `ai.leo.app/.MainActivity`, and reject fatal Java/JNI/native startup errors before uploading the artifact. Pull-request APKs remain unsigned in the artifact; only a temporary copy receives an ephemeral CI test key for emulator installation.
 
-A passing static APK verifier is not a substitute for installing and running the APK.
+A passing static APK verifier or emulator startup smoke is not a substitute for installing and exercising the application on physical ARM64 devices. The emulator smoke confirms clean install and basic startup only; it does not qualify model inference, offline behavior, voice, long-running lifecycle or device-specific compatibility.
 
 ## 3. Physical-device matrix
 

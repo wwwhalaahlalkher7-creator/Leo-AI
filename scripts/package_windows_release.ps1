@@ -50,6 +50,44 @@ The application package does not contain model weights or optional voice packs.
 '@ | Set-Content -LiteralPath (Join-Path $StageDir 'README.txt') -Encoding utf8
 
 Compress-Archive -Path (Join-Path $StageDir '*') -DestinationPath $ZipPath -CompressionLevel Optimal -Force
+
+# Re-open the exact archive that will be distributed. This catches missing
+# runtime/license files, unsafe paths, duplicate entries and unreadable data
+# before the package is marked as a successful Release artifact.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$Archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+try {
+    $Entries = @($Archive.Entries)
+    $EntryNames = @($Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+    if ($EntryNames.Count -eq 0) { throw 'Windows Release archive is empty.' }
+    if (($EntryNames | Select-Object -Unique).Count -ne $EntryNames.Count) {
+        throw 'Windows Release archive contains duplicate entry names.'
+    }
+    foreach ($Name in $EntryNames) {
+        if ($Name.StartsWith('/') -or $Name -match '(^|/)\.\.(/|$)' -or $Name -match '^[A-Za-z]:') {
+            throw "Unsafe path in Windows Release archive: $Name"
+        }
+    }
+    foreach ($Required in @('leo_app.exe', 'leo_llama_backend.dll', 'README.txt', 'licenses/LICENSING_REGISTER.md')) {
+        if ($EntryNames -notcontains $Required) {
+            throw "Windows Release archive is missing required entry: $Required"
+        }
+    }
+    foreach ($Entry in $Entries) {
+        if ($Entry.FullName.EndsWith('/')) { continue }
+        $Stream = $Entry.Open()
+        try {
+            $Buffer = New-Object byte[] 65536
+            while ($Stream.Read($Buffer, 0, $Buffer.Length) -gt 0) { }
+        } finally {
+            $Stream.Dispose()
+        }
+    }
+} finally {
+    $Archive.Dispose()
+}
+
 $ZipHash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 "$ZipHash  Leo-Windows-x64.zip" | Set-Content -LiteralPath (Join-Path $OutputDir 'SHA256SUMS.txt') -Encoding ascii
 

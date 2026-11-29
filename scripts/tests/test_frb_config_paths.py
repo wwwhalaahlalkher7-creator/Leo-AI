@@ -98,8 +98,10 @@ class FlutterRustBridgePathTests(unittest.TestCase):
         self.assertIn("needs: [foundation, generate-bridge]", ci)
         self.assertNotIn("paths:", ci)
         self.assertNotIn("paths-ignore:", ci)
-        self.assertIn("cargo test --workspace --locked", ci)
-        self.assertIn("cargo clippy --workspace --all-targets --locked", ci)
+        rust_quality = (ROOT / "scripts/run_rust_quality.sh").read_text(encoding="utf-8")
+        self.assertIn("run_rust_quality.sh", ci)
+        self.assertIn("cargo test --workspace --locked", rust_quality)
+        self.assertIn("cargo clippy --workspace --all-targets --locked", rust_quality)
         self.assertIn("ANDROID_NDK_LATEST_HOME", ci)
         self.assertIn("flutter pub get --enforce-lockfile", ci)
 

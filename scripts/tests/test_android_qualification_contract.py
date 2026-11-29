@@ -215,8 +215,8 @@ class AndroidQualificationContractTests(unittest.TestCase):
     def test_android_qualification_job_requires_reproducible_committed_locks(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         android_job = workflow.split("  android-app:", 1)[1].split("  windows-app:", 1)[0]
-        self.assertIn("needs: [foundation, generate-bridge]", android_job)
-        self.assertNotIn("quality", android_job)
+        self.assertIn("needs: [foundation, generate-bridge, quality-gate]", android_job)
+        self.assertIn("quality-gate", android_job)
         self.assertIn("Require committed reproducible dependency lockfiles", android_job)
         self.assertIn("LEO_REQUIRE_LOCKFILES: '1'", android_job)
         bridge = (ROOT / "scripts/generate_bridge.sh").read_text(encoding="utf-8")

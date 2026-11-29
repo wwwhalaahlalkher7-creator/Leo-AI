@@ -109,6 +109,9 @@ class GenerateBridgeBootstrapTests(unittest.TestCase):
 
             env = os.environ.copy()
             env["PATH"] = f"{fake_bin}{os.pathsep}{env.get('PATH', '')}"
+            # The fixture deliberately omits check_dependency_lockfiles.py.
+            # Keep this hermetic test independent of a caller's CI lockfile flag.
+            env["LEO_REQUIRE_LOCKFILES"] = "0"
             # Regression: a wrong crate root must be rejected before the
             # generator runs, so the default output cannot drift into the app.
             config_path = app / "flutter_rust_bridge.yaml"

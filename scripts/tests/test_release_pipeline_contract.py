@@ -52,7 +52,7 @@ class ReleasePipelineContractTests(unittest.TestCase):
         self.assertNotIn("app-debug.apk", workflow)
         self.assertIn("leo-android-arm64-", workflow)
         self.assertIn("unsigned-qualification", workflow)
-        self.assertIn("CERT_DIGEST", workflow)
+        self.assertIn("verify_android_release_artifact.py", workflow)
         self.assertIn("leo-windows-x64-release-qualification", workflow)
         self.assertIn("package_windows_release.ps1", workflow)
         package_script = (ROOT / "scripts/package_windows_release.ps1").read_text(encoding="utf-8")
@@ -132,9 +132,13 @@ android {
         self.assertIn("GH_TOKEN:", workflow)
         self.assertIn("LEO_ANDROID_KEYSTORE_BASE64", workflow)
         self.assertIn("apksigner", workflow)
-        self.assertIn("ai.leo.app", workflow)
+        android_verifier = (ROOT / "scripts/verify_android_release_artifact.py").read_text(encoding="utf-8")
+        self.assertIn("ai.leo.app", android_verifier)
         self.assertIn("softprops/action-gh-release@v2", workflow)
-        self.assertIn("draft: ${{ inputs.draft }}", workflow)
+        self.assertIn("draft: false", workflow)
+        self.assertIn("prerelease: false", workflow)
+        self.assertNotIn("inputs.draft", workflow)
+        self.assertNotIn("inputs.prerelease", workflow)
         self.assertIn("python scripts/version_metadata.py --release-notes", workflow)
         self.assertNotIn("CHANGELOG.md", workflow)
         self.assertIn("python scripts/sync_version.py", ci)
@@ -158,11 +162,136 @@ android {
             self.assertIn(name, workflow)
             self.assertIn(name, ci)
         self.assertIn("python -m unittest discover -s scripts/tests -v", workflow)
-        self.assertIn("dart format --output=none --set-exit-if-changed .", workflow)
-        self.assertIn("flutter analyze --fatal-infos", workflow)
-        self.assertIn("flutter test --reporter compact", workflow)
-        self.assertIn("cargo test --workspace --locked", workflow)
+        flutter_quality = (ROOT / "scripts/run_flutter_quality.sh").read_text(encoding="utf-8")
+        rust_quality = (ROOT / "scripts/run_rust_quality.sh").read_text(encoding="utf-8")
+        self.assertIn("run_flutter_quality.sh", workflow)
+        self.assertIn("run_rust_quality.sh", workflow)
+        self.assertIn("dart format --output=none --set-exit-if-changed .", flutter_quality)
+        self.assertIn("flutter analyze --fatal-infos", flutter_quality)
+        self.assertIn("flutter test --reporter compact", flutter_quality)
+        self.assertIn("cargo test --workspace --locked", rust_quality)
         self.assertNotIn("dart format .", workflow)
+
+
+    def test_ci_and_release_gate_all_quality_tracks_before_any_platform_build(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+        for job in ("quality-contracts", "quality-flutter", "quality-rust"):
+            self.assertIn(f"  {job}:\n", ci)
+        self.assertIn("needs: [quality-contracts, quality-flutter, quality-rust]", ci)
+        self.assertIn("if: always()", ci)
+        self.assertIn("${{ needs.quality-contracts.result }}", ci)
+        self.assertIn("${{ needs.quality-flutter.result }}", ci)
+        self.assertIn("${{ needs.quality-rust.result }}", ci)
+        self.assertIn("needs: [foundation, generate-bridge, quality-gate]", ci)
+
+        for job in (
+            "release-quality-contracts",
+            "release-quality-flutter",
+            "release-quality-rust",
+        ):
+            self.assertIn(f"  {job}:\n", release)
+        self.assertIn(
+            "needs: [release-quality-contracts, release-quality-flutter, release-quality-rust]",
+            release,
+        )
+        self.assertIn("if: always()", release)
+        self.assertIn("needs: [validate-release, generate-bridge, release-quality-gate]", release)
+        self.assertIn(
+            "needs: [validate-release, release-quality-gate, android-release, windows-release]",
+            release,
+        )
+
+        flutter_runner = (ROOT / "scripts/run_flutter_quality.sh").read_text(encoding="utf-8")
+        rust_runner = (ROOT / "scripts/run_rust_quality.sh").read_text(encoding="utf-8")
+        for command in (
+            "dart format --output=none --set-exit-if-changed .",
+            "flutter analyze --fatal-infos",
+            "flutter test --reporter compact",
+        ):
+            self.assertIn(command, flutter_runner)
+        for command in (
+            "cargo fmt --all -- --check",
+            "cargo test --workspace --locked",
+            "--target aarch64-linux-android --locked",
+            "--target x86_64-pc-windows-msvc --locked",
+            "cargo clippy --workspace --all-targets --locked -- -D warnings",
+        ):
+            self.assertIn(command, rust_runner)
+        self.assertIn('run_check "Flutter tests"', flutter_runner)
+        self.assertIn('run_check "Rust Clippy"', rust_runner)
+
+    def test_android_release_checks_signer_against_the_selected_keystore_alias(self):
+        verifier = (ROOT / "scripts/verify_android_release_artifact.py").read_text(encoding="utf-8")
+        self.assertIn("Production keystore alias inspection", verifier)
+        self.assertIn("APK signing certificate does not match", verifier)
+        self.assertIn("ANDROID_SIGNING_CERTIFICATE_SHA256.txt", verifier)
+        self.assertIn("verify_build_checksum", verifier)
+        for workflow in ("ci.yml", "release.yml"):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            self.assertIn("verify_android_release_artifact.py", text)
+            self.assertIn("LEO_ANDROID_KEY_ALIAS", text)
+
+    def test_android_arm64_runtime_smoke_runs_before_qualification_artifact_upload(self):
+        smoke = (ROOT / "scripts/smoke_android_apk.sh").read_text(encoding="utf-8")
+        for command in (
+            "adb install",
+            "ai.leo.app/.MainActivity",
+            "adb shell pidof ai.leo.app",
+            "mResumedActivity|topResumedActivity",
+            "FATAL EXCEPTION|Fatal signal|UnsatisfiedLinkError|dlopen failed",
+        ):
+            self.assertIn(command, smoke)
+        self.assertIn("unsigned-qualification", smoke)
+        self.assertIn("TEMP_KEYSTORE", smoke)
+
+        for workflow, upload_step in (
+            ("ci.yml", "Upload Android ARM64 qualification package"),
+            ("release.yml", "Upload signed Android Release files"),
+        ):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            self.assertIn("reactivecircus/android-emulator-runner@v2", text)
+            self.assertIn("Clean-install and launch Android ARM64 APK on API 35 emulator", text)
+            self.assertLess(
+                text.index("Clean-install and launch Android ARM64 APK on API 35 emulator"),
+                text.index(upload_step),
+            )
+
+    def test_windows_release_zip_is_reopened_and_integrity_checked_before_upload(self):
+        package = (ROOT / "scripts/package_windows_release.ps1").read_text(encoding="utf-8")
+        self.assertIn("[System.IO.Compression.ZipFile]::OpenRead($ZipPath)", package)
+        self.assertIn("duplicate entry names", package)
+        self.assertIn("Unsafe path in Windows Release archive", package)
+        self.assertIn("leo_app.exe", package)
+        self.assertIn("leo_llama_backend.dll", package)
+        self.assertIn("licenses/LICENSING_REGISTER.md", package)
+        self.assertIn("$Entry.Open()", package)
+
+    def test_windows_packaged_application_is_extracted_and_started_before_upload(self):
+        smoke = (ROOT / "scripts/smoke_windows_package.ps1").read_text(encoding="utf-8")
+        self.assertIn("Expand-Archive", smoke)
+        self.assertIn("Start-Process", smoke)
+        self.assertIn("Get-Process -Id", smoke)
+        self.assertIn("WINDOWS RUNTIME SMOKE PASSED", smoke)
+        self.assertIn("Stop-Process", smoke)
+        for workflow, upload_step in (
+            ("ci.yml", "Upload Windows x64 qualification package"),
+            ("release.yml", "Upload Windows Release package"),
+        ):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            self.assertIn("smoke_windows_package.ps1", text)
+            self.assertLess(
+                text.index("smoke_windows_package.ps1"),
+                text.index(upload_step),
+            )
+
+    def test_release_artifacts_are_downloaded_without_checksum_filename_collisions(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn("path: dist/source/android", workflow)
+        self.assertIn("path: dist/source/windows", workflow)
+        self.assertIn("sha256sum --check SHA256SUMS.txt", workflow)
+        self.assertIn("unzip -tq dist/source/windows/Leo-Windows-x64.zip", workflow)
 
     def test_arabic_is_the_only_declared_ui_locale_without_removing_english_copy(self):
         main = (ROOT / "apps/leo_app/lib/main.dart").read_text(encoding="utf-8")
