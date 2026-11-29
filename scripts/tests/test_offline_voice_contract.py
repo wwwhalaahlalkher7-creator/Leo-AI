@@ -30,9 +30,20 @@ class OfflineVoiceContractTests(unittest.TestCase):
     def test_version_and_voice_dependencies_are_pinned(self):
         version = source("config/VERSION").strip()
         build = source("config/BUILD_NUMBER").strip()
-        self.assertEqual(source("config/RELEASE_CHANNEL").strip(), "ALPHA")
-        self.assertEqual(build, "5")
-        self.assertIn(f"version: {version.removeprefix('v')}+{build}", self.pubspec)
+        version_policy = json.loads(source("config/version_policy.json"))
+        channel = source("config/RELEASE_CHANNEL").strip()
+
+        # Keep the contract aligned with the repository's release source of truth
+        # instead of pinning this test to a retired Alpha build.
+        self.assertEqual(version, version_policy["current_version"])
+        self.assertEqual(channel, version_policy["current_channel"])
+        self.assertIn(channel, version_policy["channels"])
+        self.assertRegex(version, r"^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
+        self.assertRegex(build, r"^[1-9]\d*$")
+        self.assertRegex(
+            self.pubspec,
+            rf"(?m)^version:\s*{re.escape(version.removeprefix('v'))}\+{re.escape(build)}\s*$",
+        )
         self.assertRegex(self.pubspec, r"(?m)^\s+sherpa_onnx:\s*2\.0\.1\s*$")
         self.assertRegex(self.pubspec, r"(?m)^\s+record:\s*7\.2\.0\s*$")
         self.assertRegex(self.pubspec, r"(?m)^\s+audioplayers:\s*6\.8\.1\s*$")
