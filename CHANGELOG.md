@@ -1,3 +1,16 @@
+## v1.0.0 — RELEASE
+
+### First public release baseline
+- Promotes the v0.30.0 Alpha integration-freeze baseline to Leo's first public application version.
+- Confirms the Android application ID as `ai.leo.app`. Earlier Alpha builds using `ai.leo.leo_app` are a separate Android app identity; private app data does not migrate automatically.
+- Uses the production Release pipeline for signed Android packaging and portable Windows x64 packaging, with SHA-256 checksums and draft-first publication.
+- Arabic is the only declared UI locale. Existing English text/content may remain, but the interface is not advertised as fully localized in English.
+- GGUF model weights and optional ASR/TTS voice packs remain separate user-provided downloads/imports and are not bundled in the base application packages.
+
+### Qualification status and limitations
+- Android and Windows physical-device qualification remain deferred until after the first public Release. This baseline does not claim physical-device qualification.
+- Public publication remains gated on completing or explicitly approving the required Release-experience checklist, reviewing the exact tagged artifacts, and verifying signatures and checksums.
+
 ## v0.30.0 — ALPHA
 
 ### Release-track adjustments — 2026-11-29

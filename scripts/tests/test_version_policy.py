@@ -33,6 +33,11 @@ class VersionPolicyTests(unittest.TestCase):
         policy = json.loads((root / "config/version_policy.json").read_text(encoding="utf-8"))
         MODULE.validate_bump("v0.27.0", "v0.30.0", "milestone", policy)
 
+    def test_user_approved_first_public_release_milestone(self):
+        root = Path(__file__).resolve().parents[2]
+        policy = json.loads((root / "config/version_policy.json").read_text(encoding="utf-8"))
+        MODULE.validate_bump("v0.30.0", "v1.0.0", "milestone", policy)
+
     def test_rejects_unapproved_milestone_jump(self):
         policy = {"milestone_sequence_exceptions": []}
         with self.assertRaisesRegex(ValueError, "not explicitly approved"):

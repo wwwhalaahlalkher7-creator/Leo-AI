@@ -33,8 +33,10 @@ def validate_bump(previous: str, next_version: str, kind: str, policy: dict | No
             raise ValueError(
                 f"Milestone transition {previous} -> {next_version} is not explicitly approved in config/version_policy.json."
             )
-        if old[0] != new[0] or new[2] != 0 or new[1] <= old[1]:
-            raise ValueError("A milestone transition must advance the same major generation and reset patch to zero.")
+        valid_same_generation = old[0] == new[0] and new[1] > old[1] and new[2] == 0
+        valid_new_generation = new[0] > old[0] and new[1:] == (0, 0)
+        if not (valid_same_generation or valid_new_generation):
+            raise ValueError("A milestone transition must move forward and reset patch (or reset minor and patch for a new major generation).")
         return
     expected = {
         "patch": (old[0], old[1], old[2] + 1),

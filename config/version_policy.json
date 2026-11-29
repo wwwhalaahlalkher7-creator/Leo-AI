@@ -1,8 +1,8 @@
 {
   "product": "Leo AI",
   "application_name": "Leo",
-  "current_version": "v0.30.0",
-  "current_channel": "ALPHA",
+  "current_version": "v1.0.0",
+  "current_channel": "RELEASE",
   "format": "vMAJOR.MINOR.PATCH",
   "custom_policy": true,
   "components": {
@@ -97,6 +97,12 @@
         "v0.29.0"
       ],
       "reason": "User-approved 2026-11-29 schedule change: Android and Windows physical qualification milestones are deferred until after the first v1.0.0 RELEASE; v0.30.0 Alpha integration freeze is active now. The skipped identifiers remain post-release workstream IDs and must not be used to downgrade the public version."
+    },
+    {
+      "from": "v0.30.0",
+      "to": "v1.0.0",
+      "skipped_versions": [],
+      "reason": "User-approved 2026-11-29 promotion of the v0.30.0 Alpha integration-freeze baseline to the first public v1.0.0 Release. Android and Windows physical-device qualification remain explicitly deferred until after the first public Release; no physical-device qualification is claimed by this source baseline."
     }
   ]
 }
