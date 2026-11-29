@@ -13,8 +13,8 @@ VARIANT_MARKER = "// BEGIN LEO DISABLE DEBUG VARIANT"
 VARIANT_END = "// END LEO DISABLE DEBUG VARIANT"
 
 SIGNING_CONFIG = f'''{SIGNING_MARKER}
-// Production signing is supplied only by the release environment. CI can
-// compile an unsigned Release artifact, but never falls back to a debug key.
+// Production signing is supplied only to trusted main-branch CI and the
+// production Release workflow. Other qualification builds remain unsigned.
 val releaseKeystorePath = System.getenv("LEO_ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("LEO_ANDROID_STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("LEO_ANDROID_KEY_ALIAS")
@@ -48,8 +48,8 @@ ANDROID_SIGNING_BLOCK = '''    signingConfigs {
 
 ANDROID_BUILD_TYPES_BLOCK = '''    buildTypes {
         release {
-            // No debug-key fallback. Without release credentials this remains
-            // an unsigned Release build for CI qualification only.
+            // No debug-key fallback. Without trusted production credentials this
+            // remains an unsigned Release build for qualification only.
             if (hasCompleteReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

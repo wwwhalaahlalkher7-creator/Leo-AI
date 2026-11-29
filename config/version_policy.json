@@ -56,7 +56,11 @@
   "source_of_truth": {
     "version_file": "config/VERSION",
     "channel_file": "config/RELEASE_CHANNEL",
-    "build_number_file": "config/BUILD_NUMBER"
+    "version_file_contains": [
+      "public_version",
+      "build_number",
+      "release_notes"
+    ]
   },
   "examples": [
     {
@@ -104,5 +108,6 @@
       "skipped_versions": [],
       "reason": "User-approved 2026-11-29 promotion of the v0.30.0 Alpha integration-freeze baseline to the first public v1.0.0 Release. Android and Windows physical-device qualification remain explicitly deferred until after the first public Release; no physical-device qualification is claimed by this source baseline."
     }
-  ]
+  ],
+  "current_build": 6
 }

@@ -2,57 +2,46 @@ name: Leo Production Release
 
 on:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing version tag for the exact Release commit (for example v1.0.0)
-        required: true
-        type: string
-      draft:
-        description: Create a draft GitHub Release for final human review
-        required: true
-        default: true
-        type: boolean
-      prerelease:
-        description: Mark this release as a prerelease
-        required: true
-        default: false
-        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: leo-production-release-${{ inputs.release_tag }}
+  group: leo-production-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   validate-release:
-    name: Validate Release channel and tag
+    name: Validate canonical version and selected tag
     runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.gate.outputs.tag }}
+      release_version: ${{ steps.gate.outputs.version }}
+      release_build: ${{ steps.gate.outputs.build }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Validate version, channel and changelog
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - name: Validate version and release policy
+        run: python scripts/check_version.py
+      - name: Validate source and dependency integrity
         shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          test "$(cat config/RELEASE_CHANNEL)" = "RELEASE" || {
-            echo "Public release blocked: config/RELEASE_CHANNEL must be RELEASE." >&2
-            exit 1
-          }
-          test "$(cat config/VERSION)" = "$RELEASE_TAG" || {
-            echo "Release tag does not match config/VERSION." >&2
-            exit 1
-          }
-          python scripts/check_version.py
-          git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}" >/dev/null
+          python scripts/verify_sources.py
+          python scripts/check_dependency_lockfiles.py
+          python -m compileall -q scripts
+      - name: Validate tag, release notes, ordering and duplicate publication
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/release_gate.py --github-ref "$GITHUB_REF" --github-sha "$GITHUB_SHA" --github-output "$GITHUB_OUTPUT"
 
   generate-bridge:
     name: Generate pinned Flutter Rust Bridge files
@@ -63,35 +52,105 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - uses: actions/rust-lang/setup-rust-toolchain@v1
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android,x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-frb-codegen
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
-      - name: Validate retired-archive guard, dependency locks and Python contracts
+      - name: Cache pinned Rust code-generation tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-expand
+            ~/.cargo/bin/flutter_rust_bridge_codegen
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+          key: ubuntu-rust-codegen-cargo-expand-1.0.126-frb-2.13.0
+      - name: Install pinned cargo-expand required by FRB
+        shell: bash
+        run: |
+          if ! command -v cargo-expand >/dev/null 2>&1 || [[ "$(cargo expand --version | tail -n 1 | tr -d '\r')" != "cargo-expand 1.0.126" ]]; then
+            cargo install cargo-expand --version 1.0.126 --locked
+          fi
+      - name: Install pinned Flutter Rust Bridge generator
+        shell: bash
+        run: |
+          if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1 || [[ "$(flutter_rust_bridge_codegen --version | head -n 1 | tr -d '\r')" != *"2.13.0"* ]]; then
+            cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+          fi
+      - name: Resolve dependencies and generate typed bridge
+        run: bash scripts/generate_bridge.sh
+      - name: Verify generated bridge outputs
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/verify_sources.py
-          python scripts/check_dependency_lockfiles.py
+          test -s core/bridge/src/frb_generated.rs
+          test -s apps/leo_app/lib/src/rust/frb_generated.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
+      - name: Upload generated bridge files
+        uses: actions/upload-artifact@v4
+        with:
+          name: leo-release-frb-bindings
+          path: |
+            core/bridge/src/frb_generated.rs
+            apps/leo_app/lib/src/rust/
+          if-no-files-found: error
+          retention-days: 3
+
+  release-quality:
+    name: Release source, Flutter and Rust qualification
+    needs: [validate-release, generate-bridge]
+    runs-on: ubuntu-latest
+    env:
+      LEO_REQUIRE_LOCKFILES: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - name: Download generated Flutter Rust Bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: leo-release-frb-bindings
+          path: .
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: aarch64-linux-android,x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-quality-checks
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+      - name: Run Python contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
           python -m compileall -q scripts
           python -m unittest discover -s scripts/tests -v
-      - name: Install pinned Flutter and Rust dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd apps/leo_app
-          flutter pub get --enforce-lockfile
-          cd ../..
-          cargo metadata --format-version 1 --locked >/dev/null
-      - name: Verify Dart formatting without modifying release source
+      - name: Resolve locked Flutter dependencies
+        working-directory: apps/leo_app
+        run: flutter pub get --enforce-lockfile
+      - name: Verify Dart formatting without modifying the release source
         working-directory: apps/leo_app
         run: dart format --output=none --set-exit-if-changed .
       - name: Flutter static analysis and tests
@@ -110,44 +169,26 @@ jobs:
           cargo check --package leo-runtime --target aarch64-linux-android --locked
           cargo check --package leo-runtime --target x86_64-pc-windows-msvc --locked
           cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Install pinned FRB build tools
-        shell: bash
-        run: |
-          cargo install cargo-expand --version 1.0.126 --locked
-          cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-      - name: Generate bindings and resolve locked dependencies
-        run: bash scripts/generate_bridge.sh
-      - name: Verify generated bridge outputs
-        shell: bash
-        run: |
-          test -s core/bridge/src/frb_generated.rs
-          test -s apps/leo_app/lib/src/rust/frb_generated.dart
-          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
-          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
-      - name: Upload generated bridge files
-        uses: actions/upload-artifact@v4
-        with:
-          name: leo-release-frb-bindings
-          path: |
-            core/bridge/src/frb_generated.rs
-            apps/leo_app/lib/src/rust/
-          if-no-files-found: error
-          retention-days: 3
 
   android-release:
     name: Build and sign Android ARM64 Release
     needs: [validate-release, generate-bridge]
     runs-on: ubuntu-latest
     env:
+      LEO_REQUIRE_LOCKFILES: '1'
       SCCACHE_GHA_ENABLED: 'true'
       SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - name: Require committed reproducible dependency lockfiles
+        run: python scripts/check_dependency_lockfiles.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -161,6 +202,9 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-android-arm64
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
@@ -170,14 +214,46 @@ jobs:
       - name: Install pinned Android SDK, NDK and CMake
         shell: bash
         run: |
+          set -euo pipefail
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.22.1" "platform-tools"
           NDK_PATH="$ANDROID_HOME/ndk/30.0.16248370"
           echo "ANDROID_NDK=$NDK_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_LATEST_HOME=$NDK_PATH" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
-          if ! command -v ninja >/dev/null 2>&1; then sudo apt-get update && sudo apt-get install -y ninja-build; fi
+      - name: Ensure Ninja is available
+        shell: bash
+        run: |
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          fi
+      - name: Cache pinned llama.cpp source
+        id: llama-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-${{ runner.os }}-cd959bae99ff4bed22bef2604f45241c09bbb8c8
+      - name: Validate cached llama.cpp checkout
+        id: llama-source-check
+        if: steps.llama-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED='cd959bae99ff4bed22bef2604f45241c09bbb8c8'
+          ACTUAL=''
+          if [[ -d third_party/llama.cpp/.git ]]; then
+            ACTUAL="$(git -C third_party/llama.cpp rev-parse HEAD 2>/dev/null || true)"
+          fi
+          if [[ "$ACTUAL" == "$EXPECTED" ]]; then
+            echo 'valid=true' >> "$GITHUB_OUTPUT"
+          else
+            rm -rf third_party/llama.cpp
+            echo 'valid=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Checkout pinned upstream llama.cpp source
+        if: steps.llama-cache.outputs.cache-hit != 'true' || steps.llama-source-check.outputs.valid != 'true'
         uses: actions/checkout@v4
         with:
           repository: ggml-org/llama.cpp
@@ -192,14 +268,20 @@ jobs:
         shell: bash
         env:
           LEO_ANDROID_KEYSTORE_BASE64: ${{ secrets.LEO_ANDROID_KEYSTORE_BASE64 }}
+          LEO_ANDROID_STORE_PASSWORD: ${{ secrets.LEO_ANDROID_STORE_PASSWORD }}
+          LEO_ANDROID_KEY_ALIAS: ${{ secrets.LEO_ANDROID_KEY_ALIAS }}
+          LEO_ANDROID_KEY_PASSWORD: ${{ secrets.LEO_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$LEO_ANDROID_KEYSTORE_BASE64" || { echo 'Missing LEO_ANDROID_KEYSTORE_BASE64 secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_STORE_PASSWORD" || { echo 'Missing LEO_ANDROID_STORE_PASSWORD secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_KEY_ALIAS" || { echo 'Missing LEO_ANDROID_KEY_ALIAS secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_KEY_PASSWORD" || { echo 'Missing LEO_ANDROID_KEY_PASSWORD secret.' >&2; exit 1; }
           KEYSTORE_PATH="$RUNNER_TEMP/leo-production-release.jks"
           printf '%s' "$LEO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
           echo "LEO_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-      - name: Build, align and verify signed Android Release APK
+      - name: Build, sign and verify Android ARM64 Release APK
         env:
           LEO_ANDROID_STORE_PASSWORD: ${{ secrets.LEO_ANDROID_STORE_PASSWORD }}
           LEO_ANDROID_KEY_ALIAS: ${{ secrets.LEO_ANDROID_KEY_ALIAS }}
@@ -208,19 +290,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$LEO_ANDROID_STORE_PASSWORD"
-          test -n "$LEO_ANDROID_KEY_ALIAS"
-          test -n "$LEO_ANDROID_KEY_PASSWORD"
+          cd apps/leo_app
+          flutter pub get --enforce-lockfile
+          cd ../..
           bash scripts/build_android_app.sh
           APK='apps/leo_app/build/app/outputs/flutter-apk/app-release.apk'
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
-          APP_ID="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          test -x "$APP_ID"
-          test "$("$APP_ID" manifest application-id "$APK")" = 'ai.leo.app'
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$APKANALYZER"
+          test -x "$APKSIGNER"
+          test "$("$APKANALYZER" manifest application-id "$APK")" = 'ai.leo.app'
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$VERIFY_OUTPUT"
+          CERT_DIGEST="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')"
+          test -n "$CERT_DIGEST" || { echo 'Unable to extract the APK signing certificate fingerprint.' >&2; exit 1; }
           mkdir -p dist/android
           cp "$APK" dist/android/Leo-Android-arm64.apk
+          printf '%s\n' "$CERT_DIGEST" > dist/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
           cp apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt dist/android/ANDROID_BUILD_SHA256SUMS.txt
-          sha256sum dist/android/Leo-Android-arm64.apk > dist/android/SHA256SUMS.txt
+          (cd dist/android && sha256sum Leo-Android-arm64.apk > SHA256SUMS.txt)
+      - name: Show native compiler cache statistics
+        shell: bash
+        run: sccache --show-stats
       - name: Upload signed Android Release files
         uses: actions/upload-artifact@v4
         with:
@@ -240,20 +331,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - name: Require committed reproducible dependency lockfiles
+        run: python scripts/check_dependency_lockfiles.py
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-windows-x64
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
       - uses: mozilla-actions/sccache-action@v0.0.11
-      - uses: actions/checkout@v4
+      - name: Cache pinned llama.cpp source
+        id: llama-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-${{ runner.os }}-cd959bae99ff4bed22bef2604f45241c09bbb8c8
+      - name: Validate cached llama.cpp checkout
+        id: llama-source-check
+        if: steps.llama-cache.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: |
+          $expected = 'cd959bae99ff4bed22bef2604f45241c09bbb8c8'
+          $actual = ''
+          if (Test-Path 'third_party/llama.cpp/.git') {
+            $actual = (& git -C third_party/llama.cpp rev-parse HEAD 2>$null)
+            if ($LASTEXITCODE -ne 0) { $actual = '' }
+          }
+          if ($actual -eq $expected) {
+            'valid=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } else {
+            Remove-Item -Recurse -Force 'third_party/llama.cpp' -ErrorAction SilentlyContinue
+            'valid=false' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
+      - name: Checkout pinned llama.cpp source
+        if: steps.llama-cache.outputs.cache-hit != 'true' || steps.llama-source-check.outputs.valid != 'true'
+        uses: actions/checkout@v4
         with:
           repository: ggml-org/llama.cpp
           ref: cd959bae99ff4bed22bef2604f45241c09bbb8c8
@@ -289,6 +412,9 @@ jobs:
           Copy-Item 'build/windows-native/x64/leo_llama_backend.dll' $Runner -Force
           Copy-Item 'build/windows-native/x64/SHA256SUMS.txt' $Runner -Force
           ./scripts/package_windows_release.ps1
+      - name: Show native compiler cache statistics
+        shell: pwsh
+        run: sccache --show-stats
       - name: Upload Windows Release package
         uses: actions/upload-artifact@v4
         with:
@@ -301,14 +427,14 @@ jobs:
 
   publish-release:
     name: Assemble and publish GitHub Release
-    needs: [validate-release, android-release, windows-release]
+    needs: [validate-release, release-quality, android-release, windows-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: leo-production-android
@@ -317,40 +443,39 @@ jobs:
         with:
           name: leo-production-windows
           path: dist/release
-      - name: Create final combined checksums and Release notes
+      - name: Create checksums and extract release notes from VERSION
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
+          RELEASE_VERSION: ${{ needs.validate-release.outputs.release_version }}
+          RELEASE_BUILD: ${{ needs.validate-release.outputs.release_build }}
         run: |
           set -euo pipefail
-          cd dist/release
-          sha256sum Leo-Android-arm64.apk Leo-Windows-x64.zip > SHA256SUMS.txt
-          cd ../..
+          python scripts/version_metadata.py --release-notes dist/release/version-notes.md
           python - <<'PY'
           from pathlib import Path
           import os
-          tag = os.environ['RELEASE_TAG']
-          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
-          heading = f'## {tag} — RELEASE'
-          start = changelog.find(heading)
-          if start < 0:
-              raise SystemExit(f'Missing changelog heading: {heading}')
-          body = changelog[start + len(heading):].lstrip()
-          next_heading = body.find('\n## ')
-          if next_heading >= 0:
-              body = body[:next_heading]
-          Path('dist/release/release-notes.md').write_text(body.strip() + '\n', encoding='utf-8')
+          notes_path = Path('dist/release/version-notes.md')
+          notes = notes_path.read_text(encoding='utf-8').strip()
+          header = (
+              f"# Leo {os.environ['RELEASE_VERSION']}\n\n"
+              f"Build: {os.environ['RELEASE_BUILD']}\n\n"
+          )
+          notes_path.write_text(header + notes + '\n', encoding='utf-8')
           PY
-      - name: Create GitHub Release
+          cd dist/release
+          sha256sum Leo-Android-arm64.apk Leo-Windows-x64.zip > SHA256SUMS.txt
+      - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag }}
-          draft: ${{ inputs.draft }}
-          prerelease: ${{ inputs.prerelease }}
-          body_path: dist/release/release-notes.md
+          tag_name: ${{ needs.validate-release.outputs.release_tag }}
+          draft: false
+          prerelease: false
+          body_path: dist/release/version-notes.md
           files: |
             dist/release/Leo-Android-arm64.apk
             dist/release/Leo-Windows-x64.zip
             dist/release/SHA256SUMS.txt
+            dist/release/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -15,33 +15,41 @@ concurrency:
 
 jobs:
   foundation:
+    name: Repository and version validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - name: Validate version and release channel
         run: python scripts/check_version.py
       - name: Guard against retired source archives
         run: python scripts/verify_sources.py
-      - name: Test architecture, version and native ABI contracts
-        run: python -m unittest discover -s scripts/tests -v
+      - name: Require committed reproducible dependency lockfiles
+        run: python scripts/check_dependency_lockfiles.py
 
-  full-stack:
+  generate-bridge:
+    name: Generate Flutter Rust Bridge once
+    needs: foundation
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       LEO_REQUIRE_LOCKFILES: '1'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android,x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: leo-full-stack
+          shared-key: leo-frb-codegen
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
@@ -57,22 +65,31 @@ jobs:
             ~/.cargo/.crates2.json
           key: ubuntu-rust-codegen-cargo-expand-1.0.126-frb-2.13.0
       - name: Install pinned cargo-expand required by FRB
-        run: cargo install cargo-expand --version 1.0.126 --locked
+        shell: bash
+        run: |
+          if ! command -v cargo-expand >/dev/null 2>&1 || [[ "$(cargo expand --version | tail -n 1 | tr -d '\r')" != "cargo-expand 1.0.126" ]]; then
+            cargo install cargo-expand --version 1.0.126 --locked
+          fi
       - name: Verify pinned cargo-expand
         shell: bash
         run: test "$(cargo expand --version | tail -n 1 | tr -d '\r')" = "cargo-expand 1.0.126"
       - name: Install pinned Flutter Rust Bridge generator
-        run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-      - name: Resolve Flutter dependencies and generate typed bridge
+        shell: bash
+        run: |
+          if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1 || [[ "$(flutter_rust_bridge_codegen --version | head -n 1 | tr -d '\r')" != *"2.13.0"* ]]; then
+            cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+          fi
+      - name: Resolve dependencies and generate typed bridge
         run: bash scripts/generate_bridge.sh
       - name: Verify generated bridge outputs
         shell: bash
         run: |
+          set -euo pipefail
           test -s core/bridge/src/frb_generated.rs
           test -s apps/leo_app/lib/src/rust/frb_generated.dart
           test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
           test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
-      - name: Publish generated bridge for platform jobs
+      - name: Publish generated bridge for quality and platform jobs
         uses: actions/upload-artifact@v4
         with:
           name: leo-frb-generated-bindings
@@ -81,25 +98,52 @@ jobs:
             apps/leo_app/lib/src/rust/
           if-no-files-found: error
           retention-days: 1
-      - name: Format Dart sources
-        working-directory: apps/leo_app
-        run: dart format .
-      - name: Format Rust sources on main
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: cargo fmt --all
-      - name: Commit Dart and Rust formatting on main
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+
+  quality:
+    name: Flutter, Rust and contract tests
+    needs: [foundation, generate-bridge]
+    runs-on: ubuntu-latest
+    env:
+      LEO_REQUIRE_LOCKFILES: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
+      - name: Run Python contract tests
         shell: bash
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u -- ':(glob)apps/leo_app/**/*.dart' ':(glob)core/**/*.rs'
-          if ! git diff --cached --quiet; then
-            git commit -m "style: auto-format Dart and Rust sources"
-            git push origin HEAD:main
-          else
-            echo "Dart and Rust sources are already formatted."
-          fi
+          set -euo pipefail
+          python -m compileall -q scripts
+          python -m unittest discover -s scripts/tests -v
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: aarch64-linux-android,x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-quality-checks
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+      - name: Download generated Flutter Rust Bridge files
+        uses: actions/download-artifact@v4
+        with:
+          name: leo-frb-generated-bindings
+          path: .
+      - name: Verify generated bridge files
+        shell: bash
+        run: |
+          test -s core/bridge/src/frb_generated.rs
+          test -s apps/leo_app/lib/src/rust/frb_generated.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
+          test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
+      - name: Resolve locked Flutter dependencies
+        working-directory: apps/leo_app
+        run: flutter pub get --enforce-lockfile
       - name: Dart format check
         working-directory: apps/leo_app
         run: dart format --output=none --set-exit-if-changed .
@@ -121,8 +165,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   android-app:
-    name: Android ARM64 Release qualification build
-    needs: [foundation, full-stack]
+    name: Android ARM64 Release build (signed on main)
+    needs: [foundation, generate-bridge]
     runs-on: ubuntu-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
@@ -133,6 +177,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - name: Require committed reproducible dependency lockfiles
         run: python scripts/check_dependency_lockfiles.py
       - uses: actions/setup-java@v4
@@ -140,8 +186,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           packages: ''
           accept-android-sdk-licenses: 'true'
@@ -149,16 +194,19 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-android-arm64
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
-      - name: Configure native compiler cache
-        uses: mozilla-actions/sccache-action@v0.0.11
+      - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Install pinned Android SDK, NDK and CMake
         shell: bash
         run: |
+          set -euo pipefail
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.22.1" "platform-tools"
           NDK_PATH="$ANDROID_HOME/ndk/30.0.16248370"
           echo "ANDROID_NDK=$NDK_PATH" >> "$GITHUB_ENV"
@@ -173,6 +221,36 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ninja-build
           fi
+      - name: Cache pinned llama.cpp source
+        id: llama-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-${{ runner.os }}-cd959bae99ff4bed22bef2604f45241c09bbb8c8
+      - name: Validate cached llama.cpp checkout
+        id: llama-source-check
+        if: steps.llama-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXPECTED='cd959bae99ff4bed22bef2604f45241c09bbb8c8'
+          ACTUAL=''
+          if [[ -d third_party/llama.cpp/.git ]]; then
+            ACTUAL="$(git -C third_party/llama.cpp rev-parse HEAD 2>/dev/null || true)"
+          fi
+          if [[ "$ACTUAL" == "$EXPECTED" ]]; then
+            echo 'valid=true' >> "$GITHUB_OUTPUT"
+          else
+            rm -rf third_party/llama.cpp
+            echo 'valid=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout pinned llama.cpp source
+        if: steps.llama-cache.outputs.cache-hit != 'true' || steps.llama-source-check.outputs.valid != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: cd959bae99ff4bed22bef2604f45241c09bbb8c8
+          path: third_party/llama.cpp
       - name: Download generated Flutter Rust Bridge files
         uses: actions/download-artifact@v4
         with:
@@ -185,33 +263,82 @@ jobs:
           test -s apps/leo_app/lib/src/rust/frb_generated.dart
           test -s apps/leo_app/lib/src/rust/frb_generated.io.dart
           test -s apps/leo_app/lib/src/rust/frb_generated.web.dart
-      - name: Checkout pinned llama.cpp source
-        uses: actions/checkout@v4
-        with:
-          repository: ggml-org/llama.cpp
-          ref: cd959bae99ff4bed22bef2604f45241c09bbb8c8
-          path: third_party/llama.cpp
-      - name: Build and verify Android ARM64 Release APK
+      - name: Resolve locked Flutter dependencies
+        working-directory: apps/leo_app
+        run: flutter pub get --enforce-lockfile
+      - name: Create ephemeral production keystore file
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          LEO_ANDROID_KEYSTORE_BASE64: ${{ secrets.LEO_ANDROID_KEYSTORE_BASE64 }}
+          LEO_ANDROID_STORE_PASSWORD: ${{ secrets.LEO_ANDROID_STORE_PASSWORD }}
+          LEO_ANDROID_KEY_ALIAS: ${{ secrets.LEO_ANDROID_KEY_ALIAS }}
+          LEO_ANDROID_KEY_PASSWORD: ${{ secrets.LEO_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$LEO_ANDROID_KEYSTORE_BASE64" || { echo 'Missing LEO_ANDROID_KEYSTORE_BASE64 secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_STORE_PASSWORD" || { echo 'Missing LEO_ANDROID_STORE_PASSWORD secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_KEY_ALIAS" || { echo 'Missing LEO_ANDROID_KEY_ALIAS secret.' >&2; exit 1; }
+          test -n "$LEO_ANDROID_KEY_PASSWORD" || { echo 'Missing LEO_ANDROID_KEY_PASSWORD secret.' >&2; exit 1; }
+          KEYSTORE_PATH="$RUNNER_TEMP/leo-production-release.jks"
+          printf '%s' "$LEO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "LEO_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Build and verify signed Android ARM64 Release APK
+        if: github.ref == 'refs/heads/main'
+        env:
+          LEO_ANDROID_STORE_PASSWORD: ${{ secrets.LEO_ANDROID_STORE_PASSWORD }}
+          LEO_ANDROID_KEY_ALIAS: ${{ secrets.LEO_ANDROID_KEY_ALIAS }}
+          LEO_ANDROID_KEY_PASSWORD: ${{ secrets.LEO_ANDROID_KEY_PASSWORD }}
+          LEO_SKIP_BRIDGE_GENERATION: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_android_app.sh
+          APK='apps/leo_app/build/app/outputs/flutter-apk/app-release.apk'
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$APKANALYZER"
+          test -x "$APKSIGNER"
+          test "$("$APKANALYZER" manifest application-id "$APK")" = 'ai.leo.app'
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$VERIFY_OUTPUT"
+          CERT_DIGEST="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')"
+          test -n "$CERT_DIGEST" || { echo 'Unable to extract the APK signing certificate fingerprint.' >&2; exit 1; }
+          mkdir -p dist/android
+          cp "$APK" dist/android/Leo-Android-arm64.apk
+          printf '%s\n' "$CERT_DIGEST" > dist/android/ANDROID_SIGNING_CERTIFICATE_SHA256.txt
+          cp apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt dist/android/ANDROID_BUILD_SHA256SUMS.txt
+          (cd dist/android && sha256sum Leo-Android-arm64.apk > SHA256SUMS.txt)
+      - name: Build unsigned Android ARM64 non-main qualification APK
+        if: github.ref != 'refs/heads/main'
         env:
           LEO_SKIP_BRIDGE_GENERATION: '1'
-        run: bash scripts/build_android_app.sh
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_android_app.sh
+          APK='apps/leo_app/build/app/outputs/flutter-apk/app-release.apk'
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test -x "$APKANALYZER"
+          test "$("$APKANALYZER" manifest application-id "$APK")" = 'ai.leo.app'
+          mkdir -p dist/android
+          cp "$APK" dist/android/Leo-Android-arm64-unsigned-qualification.apk
+          (cd dist/android && sha256sum Leo-Android-arm64-unsigned-qualification.apk > SHA256SUMS.txt)
       - name: Show native compiler cache statistics
         shell: bash
         run: sccache --show-stats
-      - name: Upload Android ARM64 qualification APKs and native checksums
+      - name: Upload Android ARM64 qualification package
         uses: actions/upload-artifact@v4
         with:
-          name: leo-android-arm64-release-qualification
-          path: |
-            apps/leo_app/build/app/outputs/flutter-apk/app-release.apk
-            apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt
-            build/android-native/arm64-v8a/SHA256SUMS.txt
+          name: leo-android-arm64-${{ github.ref == 'refs/heads/main' && 'signed' || 'unsigned-qualification' }}
+          path: dist/android/*
           if-no-files-found: error
           retention-days: 14
 
   windows-app:
     name: Windows x64 Release application + local native runtime
-    needs: [foundation, full-stack]
+    needs: [foundation, generate-bridge]
     runs-on: windows-latest
     env:
       LEO_REQUIRE_LOCKFILES: '1'
@@ -222,19 +349,47 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Synchronize generated version metadata
+        run: python scripts/sync_version.py
       - name: Require committed reproducible dependency lockfiles
         run: python scripts/check_dependency_lockfiles.py
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: leo-windows-x64
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
           channel: stable
           cache: true
-      - name: Configure native compiler cache
-        uses: mozilla-actions/sccache-action@v0.0.11
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Cache pinned llama.cpp source
+        id: llama-cache
+        uses: actions/cache@v4
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-${{ runner.os }}-cd959bae99ff4bed22bef2604f45241c09bbb8c8
+      - name: Validate cached llama.cpp checkout
+        id: llama-source-check
+        if: steps.llama-cache.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: |
+          $expected = 'cd959bae99ff4bed22bef2604f45241c09bbb8c8'
+          $actual = ''
+          if (Test-Path 'third_party/llama.cpp/.git') {
+            $actual = (& git -C third_party/llama.cpp rev-parse HEAD 2>$null)
+            if ($LASTEXITCODE -ne 0) { $actual = '' }
+          }
+          if ($actual -eq $expected) {
+            'valid=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } else {
+            Remove-Item -Recurse -Force 'third_party/llama.cpp' -ErrorAction SilentlyContinue
+            'valid=false' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
       - name: Checkout pinned llama.cpp source
+        if: steps.llama-cache.outputs.cache-hit != 'true' || steps.llama-source-check.outputs.valid != 'true'
         uses: actions/checkout@v4
         with:
           repository: ggml-org/llama.cpp
@@ -265,9 +420,7 @@ jobs:
           try {
             flutter pub get --enforce-lockfile
             if ($LASTEXITCODE -ne 0) { throw 'Flutter dependency lockfile validation failed.' }
-          } finally {
-            Pop-Location
-          }
+          } finally { Pop-Location }
       - name: Build Windows x64 native llama.cpp backend
         shell: pwsh
         run: ./scripts/build_windows_native.ps1
@@ -287,10 +440,12 @@ jobs:
       - name: Create Windows portable Release archive
         shell: pwsh
         run: ./scripts/package_windows_release.ps1
-      - name: Upload Windows Release package
+      - name: Upload Windows x64 qualification package
         uses: actions/upload-artifact@v4
         with:
           name: leo-windows-x64-release-qualification
-          path: build/release/windows-x64/Leo-Windows-x64.zip
+          path: |
+            build/release/windows-x64/Leo-Windows-x64.zip
+            build/release/windows-x64/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14

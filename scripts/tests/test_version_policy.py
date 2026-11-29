@@ -1,9 +1,11 @@
 import importlib.util
 import json
+import sys
 import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check_version.py"
+sys.path.insert(0, str(SCRIPT.parent))
 SPEC = importlib.util.spec_from_file_location("leo_version_policy", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
@@ -13,11 +15,16 @@ SPEC.loader.exec_module(MODULE)
 class VersionPolicyTests(unittest.TestCase):
     def test_current_format_is_valid(self):
         root = Path(__file__).resolve().parents[2]
-        current = (root / "config/VERSION").read_text(encoding="utf-8").strip()
+        from version_metadata import read_version_metadata
+
+        metadata = read_version_metadata(root / "config/VERSION")
         policy = json.loads((root / "config/version_policy.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(MODULE.parse_version(current)), 3)
-        self.assertEqual(policy["current_version"], current)
+        self.assertEqual(len(MODULE.parse_version(metadata.public_version)), 3)
+        self.assertEqual(policy["current_version"], metadata.public_version)
+        self.assertEqual(policy["current_build"], metadata.build_number)
         self.assertEqual(policy["current_channel"], (root / "config/RELEASE_CHANNEL").read_text(encoding="utf-8").strip())
+        self.assertFalse((root / "config/BUILD_NUMBER").exists())
+        self.assertTrue(metadata.release_notes)
 
     def test_patch_bump(self):
         MODULE.validate_bump("v0.1.0", "v0.1.1", "patch")

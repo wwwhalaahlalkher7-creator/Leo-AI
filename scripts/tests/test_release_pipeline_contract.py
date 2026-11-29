@@ -50,7 +50,9 @@ class ReleasePipelineContractTests(unittest.TestCase):
         self.assertIn("flutter build windows --release", workflow)
         self.assertNotIn("flutter build windows --debug", workflow)
         self.assertNotIn("app-debug.apk", workflow)
-        self.assertIn("leo-android-arm64-release-qualification", workflow)
+        self.assertIn("leo-android-arm64-", workflow)
+        self.assertIn("unsigned-qualification", workflow)
+        self.assertIn("CERT_DIGEST", workflow)
         self.assertIn("leo-windows-x64-release-qualification", workflow)
         self.assertIn("package_windows_release.ps1", workflow)
         package_script = (ROOT / "scripts/package_windows_release.ps1").read_text(encoding="utf-8")
@@ -115,16 +117,46 @@ android {
             )
             self.assertEqual(gradle_file.read_text(encoding="utf-8"), before)
 
-    def test_public_release_workflow_is_manual_and_fails_closed(self):
+    def test_public_release_workflow_uses_unified_version_metadata_and_signed_ci(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        gate = (ROOT / "scripts/release_gate.py").read_text(encoding="utf-8")
+        metadata = (ROOT / "scripts/version_metadata.py").read_text(encoding="utf-8")
+
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn('test "$(cat config/RELEASE_CHANNEL)" = "RELEASE"', workflow)
-        self.assertIn('test "$(cat config/VERSION)" = "$RELEASE_TAG"', workflow)
+        self.assertNotIn("inputs.release_tag", workflow)
+        self.assertIn("release_tag: ${{ steps.gate.outputs.tag }}", workflow)
+        self.assertIn("python scripts/sync_version.py", workflow)
+        self.assertIn("python scripts/release_gate.py", workflow)
+        self.assertIn("--github-ref", workflow)
+        self.assertIn("GH_TOKEN:", workflow)
         self.assertIn("LEO_ANDROID_KEYSTORE_BASE64", workflow)
         self.assertIn("apksigner", workflow)
         self.assertIn("ai.leo.app", workflow)
         self.assertIn("softprops/action-gh-release@v2", workflow)
         self.assertIn("draft: ${{ inputs.draft }}", workflow)
+        self.assertIn("python scripts/version_metadata.py --release-notes", workflow)
+        self.assertNotIn("CHANGELOG.md", workflow)
+        self.assertIn("python scripts/sync_version.py", ci)
+        self.assertIn("LEO_ANDROID_KEYSTORE_BASE64", ci)
+        self.assertIn("apksigner", ci)
+        self.assertIn("github.ref == 'refs/heads/main'", ci)
+        self.assertIn("github.ref != 'refs/heads/main'", ci)
+        self.assertIn("leo-android-arm64", ci)
+        self.assertIn("leo-windows-x64", ci)
+        self.assertIn("actions/cache@v4", ci)
+        self.assertIn("actions/cache@v4", workflow)
+        self.assertIn("release_notes", metadata)
+        self.assertIn("REQUIRED_ASSETS", gate)
+        # CI and Release sign trusted builds with the same production secret names.
+        for name in (
+            "LEO_ANDROID_KEYSTORE_BASE64",
+            "LEO_ANDROID_STORE_PASSWORD",
+            "LEO_ANDROID_KEY_ALIAS",
+            "LEO_ANDROID_KEY_PASSWORD",
+        ):
+            self.assertIn(name, workflow)
+            self.assertIn(name, ci)
         self.assertIn("python -m unittest discover -s scripts/tests -v", workflow)
         self.assertIn("dart format --output=none --set-exit-if-changed .", workflow)
         self.assertIn("flutter analyze --fatal-infos", workflow)

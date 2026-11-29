@@ -7,7 +7,9 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dart_source import flat  # noqa: E402
+from version_metadata import read_version_metadata  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,21 +30,22 @@ class OfflineVoiceContractTests(unittest.TestCase):
         cls.permission_service = source("apps/leo_app/lib/core/capabilities/capability_hub_service.dart")
 
     def test_version_and_voice_dependencies_are_pinned(self):
-        version = source("config/VERSION").strip()
-        build = source("config/BUILD_NUMBER").strip()
+        metadata = read_version_metadata(ROOT / "config/VERSION")
         version_policy = json.loads(source("config/version_policy.json"))
         channel = source("config/RELEASE_CHANNEL").strip()
 
-        # Keep the contract aligned with the repository's release source of truth
-        # instead of pinning this test to a retired Alpha build.
-        self.assertEqual(version, version_policy["current_version"])
+        # The unified VERSION document owns public version, platform build and notes.
+        self.assertEqual(metadata.public_version, version_policy["current_version"])
+        self.assertEqual(metadata.build_number, version_policy["current_build"])
+        self.assertTrue(metadata.release_notes)
+        self.assertFalse((ROOT / "config/BUILD_NUMBER").exists())
         self.assertEqual(channel, version_policy["current_channel"])
         self.assertIn(channel, version_policy["channels"])
-        self.assertRegex(version, r"^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
-        self.assertRegex(build, r"^[1-9]\d*$")
+        self.assertRegex(metadata.public_version, r"^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
+        self.assertGreater(metadata.build_number, 0)
         self.assertRegex(
             self.pubspec,
-            rf"(?m)^version:\s*{re.escape(version.removeprefix('v'))}\+{re.escape(build)}\s*$",
+            rf"(?m)^version:\s*{re.escape(metadata.flutter_version)}\s*$",
         )
         self.assertRegex(self.pubspec, r"(?m)^\s+sherpa_onnx:\s*2\.0\.1\s*$")
         self.assertRegex(self.pubspec, r"(?m)^\s+record:\s*7\.2\.0\s*$")

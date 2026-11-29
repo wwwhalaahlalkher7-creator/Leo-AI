@@ -28,16 +28,16 @@ The app also contains a typed Flutter Rust Bridge boundary, a persistent GGUF mo
 
 ## Current milestone and qualification status
 
-The active source milestone is `v0.30.0 / ALPHA` (integration freeze). The declared application UI locale is Arabic only; existing English phrases/content have not been removed and are not advertised as a complete English localization. The original v0.28 Android and v0.29 Windows physical qualification milestones are deferred until after the first `v1.0.0 RELEASE` by the approved 2026-11-29 schedule change. CI build success is not physical platform qualification; release documentation must disclose this pending validation.
+The current source baseline is `v1.0.0 / RELEASE`, build `6`. The declared application UI locale is Arabic only; existing English phrases/content have not been removed and are not advertised as a complete English localization. Android and Windows physical-device qualification remain explicitly deferred; a successful CI build is not physical-device qualification.
 
 ## Version source of truth
 
-- `config/VERSION`: `vMAJOR.MINOR.PATCH`
-- `config/RELEASE_CHANNEL`: `ALPHA`, `BETA`, or `RELEASE`
-- `config/BUILD_NUMBER`: platform build metadata only; it is not a fourth public version component
-- `config/version_policy.json`: full version policy
+- `config/VERSION`: the single version document. Its first non-comment line is `vMAJOR.MINOR.PATCH+BUILD`; following `#` comment lines are the Markdown release notes.
+- `config/RELEASE_CHANNEL`: `ALPHA`, `BETA`, or `RELEASE`.
+- `config/version_policy.json`: version policy and a checked mirror of the current version, build and channel (not an independent source of truth).
+- `config/voice_eval_template.json`: its `metadata.app_version` is synchronized from the same canonical version document.
 
-Do not edit the version in `pubspec.yaml` by hand; run `python scripts/sync_version.py` after changing `config/VERSION` or `config/BUILD_NUMBER`.
+Do not edit version fields in `pubspec.yaml`, `Cargo.toml` or generated Dart metadata by hand. After changing `config/VERSION`, run `python scripts/sync_version.py`; this updates generated project versions, policy metadata and the voice evaluation template version stamp. The former `config/BUILD_NUMBER` file is retired.
 
 ## Repository map
 

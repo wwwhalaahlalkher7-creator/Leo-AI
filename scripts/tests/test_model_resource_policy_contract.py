@@ -1,6 +1,10 @@
 import json
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from version_metadata import read_version_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -43,7 +47,7 @@ class ModelResourcePolicyContractTests(unittest.TestCase):
 
     def test_voice_evaluation_template_targets_this_release(self):
         template = json.loads((ROOT / "config/voice_eval_template.json").read_text(encoding="utf-8"))
-        self.assertEqual(template["metadata"]["app_version"], (ROOT / "config/VERSION").read_text(encoding="utf-8").strip())
+        self.assertEqual(template["metadata"]["app_version"], read_version_metadata(ROOT / "config/VERSION").public_version)
 
 
 if __name__ == "__main__":

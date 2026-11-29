@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Leo's custom vMAJOR.MINOR.PATCH policy and Flutter/Rust version sync."""
+"""Validate Leo's custom version policy and generated Flutter/Rust metadata."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+from version_metadata import read_version_metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_RE = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
@@ -52,13 +54,14 @@ def validate_bump(previous: str, next_version: str, kind: str, policy: dict | No
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--previous", help="Previous version for a bump check")
+    parser.add_argument("--previous", help="Previous public version for a bump check")
     parser.add_argument("--kind", choices=("patch", "minor", "major", "milestone"))
-    parser.add_argument("--next", dest="next_version", help="Next version for a bump check")
+    parser.add_argument("--next", dest="next_version", help="Next public version for a bump check")
     args = parser.parse_args()
 
     try:
-        version = (ROOT / "config/VERSION").read_text(encoding="utf-8").strip()
+        metadata = read_version_metadata()
+        version = metadata.public_version
         channel = (ROOT / "config/RELEASE_CHANNEL").read_text(encoding="utf-8").strip()
         policy = json.loads((ROOT / "config/version_policy.json").read_text(encoding="utf-8"))
         major, minor, patch = parse_version(version)
@@ -66,20 +69,28 @@ def main() -> int:
             raise ValueError(f"Unknown release channel '{channel}'.")
         if policy.get("current_version") != version:
             raise ValueError("config/version_policy.json current_version is out of sync with config/VERSION.")
+        if policy.get("current_build") != metadata.build_number:
+            raise ValueError("config/version_policy.json current_build is out of sync with config/VERSION.")
         if policy.get("current_channel") != channel:
             raise ValueError("config/version_policy.json current_channel is out of sync with config/RELEASE_CHANNEL.")
+        if (ROOT / "config/BUILD_NUMBER").exists():
+            raise ValueError("Remove config/BUILD_NUMBER; build number now belongs in config/VERSION.")
 
-        build_number = int((ROOT / "config/BUILD_NUMBER").read_text(encoding="utf-8").strip())
-        if build_number < 1:
-            raise ValueError("config/BUILD_NUMBER must be a positive integer.")
+        voice_template = json.loads(
+            (ROOT / "config/voice_eval_template.json").read_text(encoding="utf-8")
+        )
+        if voice_template.get("metadata", {}).get("app_version") != metadata.public_version:
+            raise ValueError(
+                "config/voice_eval_template.json metadata.app_version is out of sync with config/VERSION."
+            )
+
         pubspec = (ROOT / "apps/leo_app/pubspec.yaml").read_text(encoding="utf-8")
         match = re.search(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+\+[0-9]+)\s*$", pubspec)
         if not match:
             raise ValueError("Flutter pubspec must contain version: MAJOR.MINOR.PATCH+BUILD.")
-        expected_pub_version = f"{major}.{minor}.{patch}+{build_number}"
-        if match.group(1) != expected_pub_version:
+        if match.group(1) != metadata.flutter_version:
             raise ValueError(
-                f"pubspec version {match.group(1)} is out of sync; expected {expected_pub_version}."
+                f"pubspec version {match.group(1)} is out of sync; expected {metadata.flutter_version}."
             )
 
         cargo_workspace = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
@@ -90,16 +101,15 @@ def main() -> int:
                 f"Cargo workspace version {actual} is out of sync; expected {major}.{minor}.{patch}."
             )
 
-        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        if f"## {version} — {channel}" not in changelog:
-            raise ValueError(f"CHANGELOG.md is missing the heading '## {version} — {channel}'.")
-
         if any((args.previous, args.kind, args.next_version)):
             if not all((args.previous, args.kind, args.next_version)):
                 raise ValueError("A bump check requires --previous, --kind, and --next together.")
             validate_bump(args.previous, args.next_version, args.kind, policy)
 
-        print(f"PASS: {version} / {channel}; pubspec, Cargo workspace and changelog are synchronized.")
+        notes_status = "with release notes" if metadata.release_notes else "without release notes"
+        print(
+            f"PASS: {metadata.raw_version} / {channel}; pubspec, Cargo workspace and policy are synchronized ({notes_status})."
+        )
         return 0
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
