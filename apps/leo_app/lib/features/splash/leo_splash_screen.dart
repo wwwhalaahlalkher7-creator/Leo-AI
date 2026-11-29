@@ -33,10 +33,8 @@ class _LeoSplashGateState extends State<LeoSplashGate> {
       duration: const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOut,
       switchOutCurve: Curves.easeIn,
-      layoutBuilder: (current, previous) => Stack(
-        fit: StackFit.expand,
-        children: [...previous, ?current],
-      ),
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
       child: _finished
           ? KeyedSubtree(
               key: const ValueKey('leo-home'),
@@ -160,7 +158,9 @@ class _LeoSplashScreenState extends State<LeoSplashScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        CustomPaint(painter: _CosmosPainter(t: t, bloom: bloom)),
+        CustomPaint(
+          painter: _CosmosPainter(t: t, bloom: bloom),
+        ),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
