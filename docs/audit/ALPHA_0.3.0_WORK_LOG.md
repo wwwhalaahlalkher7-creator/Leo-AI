@@ -1,5 +1,8 @@
 # Leo Alpha v0.3.0 — local model runtime integration work log
 
+> **Superseding owner decision (2026-11-29):** The former internal runtime prototype described in this historical work log was authored by the Leo project owner. The owner has confirmed that Leo is first-party work and that no separate internal-project license or attribution is required. The old prototype archive is no longer included in the current project tree. Independent third-party notices remain mandatory.
+
+
 **Status:** Implementation slice added; not build-verified in the current execution environment.
 
 ## Implemented
@@ -38,4 +41,4 @@
 2. Execute the pinned Android NDK build and package the native adapter into an Android app build.
 3. Test GGUF import/load/generate/unload on real ARM64 Android hardware and record RAM/latency results.
 4. Implement a Windows native adapter and its app packaging before claiming local inference on Windows.
-5. Complete license review for adapted NEXUS source before redistribution.
+5. Historical next step at the time: review rights for the adapted internal prototype. **Resolved by the owner on 2026-11-29:** the prototype is first-party owner-authored work; no separate internal-project license or attribution is required. Independent third-party licenses remain applicable.

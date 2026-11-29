@@ -105,8 +105,8 @@ Do not mark unavailable toolchain checks as passed. Record them as pending with 
 The current `.github/workflows/ci.yml` is the executable CI source of truth. Its jobs are:
 - `foundation`: version/source integrity and Python architecture/contract tests.
 - `full-stack`: pinned Flutter/Rust toolchains, FRB generation, Dart format/analyze/tests, Rust format/tests/target checks/Clippy, and generated-binding artifact.
-- `android-app`: waits for `full-stack`, requires committed Flutter/Rust lockfiles, then uses pinned Java/SDK/NDK/CMake, the llama.cpp checkout and Android ARM64 debug/release qualification APK builds. The former one-time bootstrap workflow has been retired. Both Flutter and Cargo lockfiles are now committed and are checked by the qualification jobs before locked dependency resolution.
-- `windows-app`: generated bridge consumption, Windows runner preparation, native DLL build and Windows debug app build.
+- `android-app`: waits for `full-stack`, requires committed Flutter/Rust lockfiles, then uses pinned Java/SDK/NDK/CMake, the llama.cpp checkout and Android ARM64 Release qualification APK build. The former one-time bootstrap workflow has been retired. Both Flutter and Cargo lockfiles are now committed and are checked by the qualification jobs before locked dependency resolution.
+- `windows-app`: generated bridge consumption, Windows runner preparation, native DLL build and Windows Release app build.
 
 A change is not CI-qualified until the relevant workflow run completes successfully. If workflow behavior changes, update this document and the workflow together. Keep permissions least-privilege and pin third-party source revisions/tool versions where the repository already requires pinning.
 
@@ -117,6 +117,8 @@ A change is not CI-qualified until the relevant workflow run completes successfu
 CI build success is not proof of runtime correctness. Follow `docs/testing/ANDROID_QUALIFICATION_PROTOCOL.md` and the current milestone's platform matrix.
 
 **Current approved exception (2026-11-29):** v0.30.0 is the active Alpha integration-freeze milestone. The user has deferred the original v0.28 Android physical-device matrix and v0.29 Windows host matrix until after the first v1.0.0 RELEASE. For v0.30, complete the source/automated/CI checks and explicitly record real-device/host checks as deferred. Do not label the project `PLATFORM QUALIFIED` or treat CI build success as runtime evidence. Any Beta/Release handoff before those tests must disclose the gap and retain the post-release workstreams.
+
+**Additional owner-approved deferral (2026-11-29):** leave the full security/privacy threat-model review until after the first public Release. Keep its mandatory scope in `docs/audit/POST_RELEASE_FOLLOW_UPS.md`; do not report it as complete and do not expand the current Alpha work into that audit.
 
 At minimum, validate relevant paths on real supported devices/hosts:
 - clean install, upgrade and restart;

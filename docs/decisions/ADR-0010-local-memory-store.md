@@ -7,7 +7,7 @@
 
 Leo needs durable personal, episodic, semantic, procedural and project memory on both Android and Windows. Memory must remain local and must not silently become model context before the user approves it. The first implementation should be small, portable and independent from the UI or a specific inference runtime.
 
-NEXUS already established the memory categories and local knowledge retrieval direction. Leo extends this with explicit proposal/approval lifecycle, scoped CRUD, provenance fields, SQLite schema migration and a deterministic BM25-style ranker.
+Leo requires local knowledge retrieval with an explicit proposal/approval lifecycle, scoped CRUD, provenance fields, SQLite schema migration and a deterministic BM25-style ranker.
 
 ## Decision
 

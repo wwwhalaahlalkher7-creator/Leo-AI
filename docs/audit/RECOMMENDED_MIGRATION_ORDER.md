@@ -1,5 +1,7 @@
 # Recommended component migration order
 
+> **Historical / superseded (2026-11-29):** This document records the early 0.x migration sequence and is not an active task list. The local runtime prototype was owner-authored and is now Leo first-party code. It is not an external dependency or separate rights-holder; no prototype license/attribution gate applies. Current Release work is governed by `docs/planning/LEO_AI_DEVELOPMENT_PLAN_v0.1.0.md` and the Release checklists. Independent third-party licenses, including llama.cpp, still apply.
+
 This is the initial order for the 0.x Alpha roadmap. It is based on the paths and subsystem boundaries found in the supplied archives. A component must still pass import/dependency tracing before it is copied.
 
 ## 0.1.0 — baseline already recorded
@@ -18,11 +20,11 @@ This is the initial order for the 0.x Alpha roadmap. It is based on the paths an
 
 Do not migrate `server/` wholesale. Do not retain a direct `ApiClient` dependency in chat widgets.
 
-## 0.3.0 — NEXUS Android local runtime
+## 0.3.0 — Leo Android local runtime (completed milestone)
 
-1. Adapt `core/runtime/src/gguf.rs` and its model inspection tests.
-2. Review `native/llama/src/llama_probe.cpp` against the pinned upstream llama.cpp ABI and retain the source pin from NEXUS documentation.
-3. Adapt `core/runtime/src/native/engine.rs` behind `AssistantRuntime`; no NEXUS `nexus_*` symbols should leak into the Leo domain contract.
+1. Establish the bounded Leo GGUF metadata parser in `core/runtime/src/gguf.rs` and its model inspection tests.
+2. Keep `native/llama/src/llama_probe.cpp` aligned with the pinned upstream llama.cpp ABI and retain the independent upstream source pin.
+3. Maintain `core/runtime/src/native/engine.rs` behind `AssistantRuntime` and expose only Leo-owned C ABI symbols.
 4. Adapt `core/bridge/src/api/simple.rs` and regenerate Flutter Rust Bridge bindings after Leo contract changes.
 5. Bring over model import/verification and fit estimation from `lib/src/features/models/` only after app-local file permissions and resource limits are designed.
 6. Validate load/generate/stream/cancel/unload/reload on a physical Android ARM64 device while offline.
@@ -36,8 +38,8 @@ Do not migrate `server/` wholesale. Do not retain a direct `ApiClient` dependenc
 
 ## 0.5.0 and later — orchestration, memory, skills, capabilities, voice
 
-- Use NEXUS's plan validation and task persistence as references, but seed Leo's built-in agent roster and select agents automatically.
-- Adapt NEXUS knowledge and SQLite work into typed, provenance-aware memory.
+- Maintain Leo's plan validation and task persistence, and keep the built-in agent roster selected automatically.
+- Maintain Leo knowledge retrieval and SQLite storage behind typed, provenance-aware memory contracts.
 - Add a skill package format with tests, user promotion, versioning and rollback.
 - Build Capability Hub connectors OS/app-first, with grant scopes separate from action confirmation.
 - Add sherpa-onnx / whisper.cpp voice candidates only after Arabic/English latency and quality tests on both platforms.

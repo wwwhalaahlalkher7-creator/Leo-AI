@@ -4,6 +4,29 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// BEGIN LEO RELEASE SIGNING CONFIG
+// Production signing is supplied only by the release environment. CI can
+// compile an unsigned Release artifact, but never falls back to a debug key.
+val releaseKeystorePath = System.getenv("LEO_ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("LEO_ANDROID_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("LEO_ANDROID_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("LEO_ANDROID_KEY_PASSWORD")
+val releaseSigningValues = listOf(
+    releaseKeystorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+)
+val hasAnyReleaseSigningValue = releaseSigningValues.any { !it.isNullOrBlank() }
+val hasCompleteReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
+if (hasAnyReleaseSigningValue && !hasCompleteReleaseSigning) {
+    throw GradleException("Android release signing is partially configured. Set all LEO_ANDROID_* signing variables.")
+}
+if (hasCompleteReleaseSigning && !file(releaseKeystorePath!!).isFile) {
+    throw GradleException("Android release keystore was not found at LEO_ANDROID_KEYSTORE_PATH.")
+}
+// END LEO RELEASE SIGNING CONFIG
+
 android {
     packaging {
         jniLibs {
@@ -20,7 +43,7 @@ android {
         }
     }
 
-    namespace = "ai.leo.leo_app"
+    namespace = "ai.leo.app"
     compileSdk = 36
     ndkVersion = "30.0.16248370"
 
@@ -30,8 +53,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "ai.leo.leo_app"
+        applicationId = "ai.leo.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28
@@ -50,14 +72,39 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasCompleteReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // No debug-key fallback. Without release credentials this remains
+            // an unsigned Release build for CI qualification only.
+            if (hasCompleteReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }
+
+// BEGIN LEO DISABLE DEBUG VARIANT
+// Leo has moved past Debug distribution: do not create Android Debug variants.
+// Flutter/Rust tests remain independent; Android qualification and distribution use Release only.
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        if (variant.buildType == "debug") {
+            variant.enable = false
+        }
+    }
+}
+// END LEO DISABLE DEBUG VARIANT
 
 kotlin {
     compilerOptions {

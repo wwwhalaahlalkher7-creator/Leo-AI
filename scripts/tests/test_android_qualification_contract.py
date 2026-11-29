@@ -70,11 +70,11 @@ def create_runner_fixture(root: Path) -> Path:
     rules_dir.mkdir(parents=True)
     gradle = '''plugins { id("com.android.application") }
 android {
-    namespace = "ai.leo.leo_app"
+    namespace = "ai.leo.app"
     compileSdk = 36
     ndkVersion = "30.0.16248370"
     defaultConfig {
-        applicationId = "ai.leo.leo_app"
+        applicationId = "ai.leo.app"
         minSdk = 28
         ndk {
             abiFilters += "arm64-v8a"
@@ -90,6 +90,13 @@ android {
                 "**/x86/**",
                 "**/x86_64/**"
             )
+        }
+    }
+}
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        if (variant.buildType == "debug") {
+            variant.enable = false
         }
     }
 }
@@ -172,8 +179,9 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("frb_generated.io.dart", script)
         self.assertIn("build_android_native.sh", script)
         self.assertIn("verify_android_apk.py", script)
-        self.assertIn("LEO_ANDROID_BUILD_MODE", script)
-        self.assertIn("release", script)
+        self.assertIn("flutter build apk --release", script)
+        self.assertNotIn("flutter build apk --debug", script)
+        self.assertNotIn("LEO_ANDROID_BUILD_MODE", script)
         runner_script = (ROOT / "scripts/prepare_android_runner.sh").read_text(encoding="utf-8")
         self.assertIn('abiFilters += "arm64-v8a"', runner_script)
         self.assertIn('non_arm64_abis = ("armeabi", "armeabi-v7a", "mips", "mips64", "x86", "x86_64")', runner_script)
@@ -181,15 +189,14 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("verify_android_runner.py", runner_script)
         self.assertIn("android/gradle/wrapper/gradle-wrapper.jar", runner_script)
 
-    def test_ci_builds_and_uploads_debug_and_release_arm64_apks(self):
+    def test_ci_builds_and_uploads_release_only_arm64_apk(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertIn("LEO_ANDROID_BUILD_MODE: both", workflow)
-        self.assertIn("app-debug.apk", workflow)
         self.assertIn("app-release.apk", workflow)
+        self.assertNotIn("app-debug.apk", workflow)
         self.assertIn("flutter-apk/SHA256SUMS.txt", workflow)
         app_builder = (ROOT / "scripts/build_android_app.sh").read_text(encoding="utf-8")
-        self.assertIn('sha256sum "${CHECKSUM_FILENAMES[@]}"', app_builder)
-        self.assertIn("leo-alpha-android-arm64-qualification", workflow)
+        self.assertIn('sha256sum app-release.apk > SHA256SUMS.txt', app_builder)
+        self.assertIn("leo-android-arm64-release-qualification", workflow)
         self.assertIn("zipalign", app_builder)
         self.assertIn("-P 16 -v 4", app_builder)
         self.assertIn("libsherpa-onnx", (ROOT / "scripts/tests/test_android_qualification_contract.py").read_text(encoding="utf-8"))
@@ -292,6 +299,25 @@ class AndroidQualificationContractTests(unittest.TestCase):
         self.assertIn("legacy KGP/AGP DSL compatibility enabled", checks)
         self.assertIn("NDK=30.0.16248370", checks)
         self.assertTrue(any(item.startswith("ABI=arm64-v8a only") for item in checks))
+
+    def test_runner_validation_rejects_debug_manifest_assets(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_dir = create_runner_fixture(Path(temp_dir))
+            debug_manifest = app_dir / "android/app/src/debug/AndroidManifest.xml"
+            debug_manifest.parent.mkdir(parents=True)
+            debug_manifest.write_text("<manifest />\n", encoding="utf-8")
+            with self.assertRaisesRegex(AndroidRunnerValidationError, "Debug manifest assets must be removed"):
+                validate_android_runner(app_dir)
+
+    def test_runner_validation_rejects_enabled_android_debug_variants(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_dir = create_runner_fixture(Path(temp_dir))
+            gradle_file = app_dir / "android/app/build.gradle.kts"
+            gradle = gradle_file.read_text(encoding="utf-8")
+            start = gradle.index("androidComponents {")
+            gradle_file.write_text(gradle[:start], encoding="utf-8")
+            with self.assertRaisesRegex(AndroidRunnerValidationError, "Debug variants must be disabled"):
+                validate_android_runner(app_dir)
 
     def test_runner_validation_requires_arm64_only_native_packaging(self):
         with tempfile.TemporaryDirectory() as temp_dir:

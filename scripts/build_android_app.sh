@@ -4,19 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="${ROOT_DIR}/apps/leo_app"
 NATIVE_DIR="${ROOT_DIR}/build/android-native/arm64-v8a"
-BUILD_MODE="${LEO_ANDROID_BUILD_MODE:-debug}"
 
-case "${BUILD_MODE}" in
-  debug) BUILD_MODES=(debug) ;;
-  release) BUILD_MODES=(release) ;;
-  both) BUILD_MODES=(debug release) ;;
-  *)
-    echo "ERROR: LEO_ANDROID_BUILD_MODE must be debug, release, or both." >&2
-    exit 2
-    ;;
-esac
-
-# Scripts are tracked as mode 100644, so always invoke them through bash.
+# Single Release-only build path. Public publication separately requires a
+# production keystore; this script never asks Gradle to use debug signing.
 bash "${ROOT_DIR}/scripts/prepare_android_runner.sh"
 if [[ "${LEO_SKIP_BRIDGE_GENERATION:-0}" == "1" ]]; then
   for generated_file in \
@@ -49,23 +39,13 @@ if [[ -z "${ZIPALIGN}" || ! -x "${ZIPALIGN}" ]]; then
   echo "ERROR: Android build-tools 36.0.0 zipalign is required for 16 KB APK alignment verification." >&2
   exit 2
 fi
-CHECKSUM_FILENAMES=()
-for mode in "${BUILD_MODES[@]}"; do
-  case "${mode}" in
-    debug) flutter build apk --debug --target-platform=android-arm64 ;;
-    release) flutter build apk --release --target-platform=android-arm64 ;;
-    *)
-      echo "ERROR: Internal build mode dispatch failed: ${mode}" >&2
-      exit 2
-      ;;
-  esac
-  apk_path="build/app/outputs/flutter-apk/app-${mode}.apk"
-  python3 "${ROOT_DIR}/scripts/verify_android_apk.py" "${apk_path}"
-  "${ZIPALIGN}" -c -P 16 -v 4 "${apk_path}"
-  CHECKSUM_FILENAMES+=("app-${mode}.apk")
-done
+
+flutter build apk --release --target-platform=android-arm64
+apk_path="build/app/outputs/flutter-apk/app-release.apk"
+python3 "${ROOT_DIR}/scripts/verify_android_apk.py" "${apk_path}"
+"${ZIPALIGN}" -c -P 16 -v 4 "${apk_path}"
 (
   cd "${APK_OUTPUT_DIR}"
-  sha256sum "${CHECKSUM_FILENAMES[@]}" > SHA256SUMS.txt
+  sha256sum app-release.apk > SHA256SUMS.txt
 )
-echo "Android APK checksums written to ${APK_OUTPUT_DIR}/SHA256SUMS.txt"
+echo "Android ARM64 Release APK and SHA-256 manifest are ready in ${APK_OUTPUT_DIR}"

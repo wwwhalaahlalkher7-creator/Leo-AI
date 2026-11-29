@@ -20,7 +20,7 @@ Their identifiers remain in the roadmap for traceability, but after `v1.0.0` has
 
 | Order | Milestone | Status | Delivery boundary |
 |---:|---|---|---|
-| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | Integrate and audit the v1.0.0 baseline, run the complete automated pipeline, security/dependency/privacy/offline/accessibility/performance reviews, and prepare the Beta handoff. |
+| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | Integrate the v1.0.0 baseline, run the automated pipeline and required dependency/license, offline, accessibility and performance checks, and prepare the Beta handoff. The full security/privacy review is deferred until after the first public Release. |
 | 2 | **v1.0.0 — BETA entry, then RELEASE** | NEXT | Feature freeze, automated regression and release preparation. The release documentation must disclose that real-device/host qualification remains pending. |
 | 3 | **Deferred v0.28.0 — Android qualification** | DEFERRED until after RELEASE | Complete the two-device Android matrix, including real GGUF inference, memory, voice, permissions, offline, storage/recovery and upgrade/uninstall behavior. |
 | 4 | **Deferred v0.29.0 — Windows qualification** | DEFERRED until after RELEASE | Complete supported-host tests for DLL loading, local inference, model/voice storage, file picker, OS handoffs, secure storage and task/skill recovery. |
@@ -30,12 +30,12 @@ Their identifiers remain in the roadmap for traceability, but after `v1.0.0` has
 The milestone is an integration, evidence and release-readiness pass—not a new feature cycle. It must:
 
 1. Reconcile the implemented application against the v1.0.0 product baseline and identify any missing, stubbed, misleading or unsafe behavior.
-2. Pass the complete automated CI pipeline on the v0.30.0 source: foundation, full-stack, Android ARM64 debug/release qualification builds, and Windows x64 debug/native packaging.
-3. Complete a threat-model review covering local model files, chats, memory encryption/key lifecycle, backups, task checkpoints, imported skills, tool proposals, OS permissions, native boundaries and log/diagnostic minimization.
-4. Review every direct and transitive dependency for license, maintenance, known security concerns, toolchain compatibility and package-size impact; update the dependency/license registers where evidence requires it.
+2. Pass the complete automated CI pipeline on the v0.30.0 source: foundation, full-stack, Android ARM64 Release qualification build and Windows x64 Release/native packaging.
+3. Record the full threat-model/security/privacy review as deferred until after the first public Release; its detailed scope is maintained in `docs/audit/POST_RELEASE_FOLLOW_UPS.md`. Do not treat v0.30.0 functional tests as a completed security audit.
+4. Review every direct and transitive dependency for license, maintenance status, toolchain compatibility and package-size impact; update the dependency/license registers where evidence requires it. Security/privacy assessment remains in the post-Release review.
 5. Review offline-first behavior and failure messaging so no online action is represented as completed while offline.
 6. Review Arabic/English localization, accessibility semantics, keyboard/focus behavior and responsive UI at source/widget-test level.
-7. Review context budgeting, cancellation, memory pressure, performance measurement privacy/retention, encrypted memory backup/restore semantics and recovery behavior.
+7. Review context budgeting, cancellation, memory pressure, benchmark behavior and retention controls, and the functional correctness of memory backup/restore and recovery. This is not a substitute for the deferred security/privacy review.
 8. Review APK/Windows artifact contents, checksums, architecture constraints and packaging reproducibility. Production signing remains in the RELEASE stage.
 9. Produce a release-blocker ledger and explicit handoff report separating verified, CI-qualified, source-reviewed and deferred/unverified items.
 
@@ -46,9 +46,9 @@ The milestone is an integration, evidence and release-readiness pass—not a new
 - [ ] Flutter Rust Bridge generation and generated-output checks pass.
 - [ ] Dart format, Flutter analyze and Flutter tests pass.
 - [ ] Rust format, workspace tests, target checks and Clippy pass.
-- [ ] Android ARM64 debug and release APKs build and pass all ELF/ABI/packaging/checksum verifiers.
-- [ ] Windows x64 native DLL and Flutter debug application build and package successfully.
-- [ ] Threat-model and privacy review is recorded; no unresolved source-level critical/high finding remains.
+- [ ] Android ARM64 Release APK builds and pass all ELF/ABI/packaging/checksum verifiers.
+- [ ] Windows x64 native DLL and Flutter Release application build and package successfully.
+- [ ] Full security/privacy review is explicitly recorded as deferred until after the first public Release; its mandatory follow-up scope is retained in `docs/audit/POST_RELEASE_FOLLOW_UPS.md` and it is not represented as passed.
 - [ ] Dependency/license and third-party package-size review is recorded.
 - [ ] Offline, accessibility/localization, runtime resilience, memory/backup/recovery and artifact-integrity reviews have evidence or explicitly tracked exceptions.
 - [ ] Release-blocker ledger has an owner/decision for every open issue; no known data-loss, privilege-bypass, misleading-success or build-blocking defect is hidden.
@@ -71,13 +71,13 @@ Complete host qualification on supported Windows versions and hardware. Cover x6
 ## Beta cycle
 
 - Change `RELEASE_CHANNEL` to `BETA` only for the exact v0.30.0-reviewed contents; feature work is frozen by default.
-- Run the full automated regression suite, packaging/architecture/checksum checks, source-level security/privacy reviews and all reproducible offline/runtime tests available in CI.
+- Run the full automated regression suite, packaging/architecture/checksum checks, dependency/license checks and all reproducible offline/runtime tests available in CI. Full security/privacy review remains deferred until after the first public Release and must not be pulled back into the Beta/Release gates without a new owner decision.
 - Any patch/minor change follows the version policy and repeats the affected gates.
 - Record physical Android/Windows qualification as deferred, not passed. Any release decision taken before those tests is an explicit schedule exception and must disclose the unverified device/host behavior in the release documentation.
 
 ## Release cycle
 
-The `RELEASE` channel covers final brand/icon locking, production Android and Windows packaging, signing, signature/checksum verification, clean-install smoke checks that are available, release notes and publication. Never include signing keys in the repository or CI artifacts. The release report must keep the deferred platform qualification visible until the v0.28/v0.29 workstreams are completed after release.
+The `RELEASE` channel covers final brand/icon locking, completion of the mandatory `docs/audit/RELEASE_EXPERIENCE_REQUIRED.md` checklist, production Android and Windows packaging, signing, signature/checksum verification, clean-install smoke checks that are available, release notes and publication. Never include signing keys in the repository or CI artifacts. The release report must keep the deferred platform qualification visible until the v0.28/v0.29 workstreams are completed after release.
 
 ## Remaining work count
 

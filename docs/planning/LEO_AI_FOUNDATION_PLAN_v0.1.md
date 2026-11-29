@@ -5,6 +5,8 @@
 **Document status:** Architecture proposal v0.1 — planning only; no source project has been modified.
 **Date:** 2026-11-15
 
+> **Historical / superseded note (2026-11-29):** This was an early planning snapshot, not a statement of current project ownership or dependencies. The owner confirms the earlier local-runtime prototype described in section 2.2 was created by the owner. It has since been absorbed into Leo as first-party Leo code; there is no separate project rights-holder, external NEXUS dependency, or additional attribution/license requirement for that internal work. Do not treat the old source-project name, archive inventory, or migration notes below as a current Leo product dependency. All independent third-party licenses, including llama.cpp and other shipped libraries, remain applicable.
+
 ---
 
 ## 1. Product definition

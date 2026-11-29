@@ -5,7 +5,7 @@
 
 ## Context
 
-Leo needs reusable procedural knowledge without pretending that a prompt, memory record, or untested script is a learned capability. NEXUS provides procedural-memory concepts and JARVIS provides workflow-oriented interaction patterns, but neither currently provides the complete reviewed lifecycle needed here.
+Leo needs reusable procedural knowledge without pretending that a prompt, memory record, or untested script is a learned capability. The application therefore defines its own reviewed skill lifecycle, including proposal, validation, activation, execution review and user-controlled curation.
 
 ## Decision
 

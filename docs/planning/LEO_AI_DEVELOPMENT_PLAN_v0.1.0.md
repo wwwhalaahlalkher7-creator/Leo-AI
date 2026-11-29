@@ -5,7 +5,7 @@
 **Starting milestone:** **Leo Alpha v0.1.0**
 **Current implementation:** **Leo Alpha v0.30.0 (Alpha integration-freeze milestone in progress; physical Android/Windows qualification deferred)**
 **Plan revision:** 0.2.0
-**Status:** Approved planning baseline with user-approved schedule change dated 2026-11-29. v0.28 Android and v0.29 Windows qualification are deferred until after the first v1.0.0 RELEASE; v0.30 integration freeze is active. CI run 46263304074 passed all four jobs on the preceding v0.27.0 baseline; the v0.30.0 source must pass CI again. No physical platform qualification is claimed.
+**Status:** Approved planning baseline with user-approved schedule change dated 2026-11-29. v0.28 Android and v0.29 Windows qualification are deferred until after the first v1.0.0 RELEASE; v0.30 integration freeze is active. The full security/privacy review is also deferred until after that first Release. CI run 46263304074 passed all four jobs on the preceding v0.27.0 baseline; the v0.30.0 source must pass CI again. No physical platform qualification is claimed.
 **Date:** 2026-11-29
 
 ---
@@ -14,13 +14,11 @@
 
 This document converts the Leo AI foundation architecture into an incremental development roadmap. It defines the delivery stages, version-number rules, work packages, exit criteria, quality gates and the intended first buildable application.
 
-Leo is developed by selectively combining and adapting:
+Leo is a first-party product maintained by its owner. Its current local inference engine, Rust bridge, model/resource manager, storage, orchestration and knowledge systems are maintained as Leo code; the earlier internal prototype is not an external project dependency, is not a separate party with rights over Leo, and is not a current product/source identity.
 
-- **J.A.R.V.I.S:** conversation and workspace experience, rich message rendering, streaming, terminal/Git/workspace concepts, and request/approval UI patterns.
-- **NEXUS:** local GGUF inference foundations, Rust bridge and runtime structure, model/resource management, local storage, task planning, knowledge retrieval, and optional peer-task foundations.
-- **New Leo systems:** durable memory, learned and versioned skills, built-in specialist agents with automatic routing, OS/application-first capability discovery, permission brokerage, safe task execution, and local voice.
+The initial assembly also adapted selected J.A.R.V.I.S conversation and workspace components. Those reused components remain subject to their actual upstream license and notice requirements. Leo's own work does not acquire a separate internal-project attribution requirement. Independent third-party dependencies continue to retain their own licenses and notices.
 
-The project is a migration and integration, not a clean-room rewrite and not a blind copy of either archive. Original archives remain untouched reference inputs until each reused component has a migration decision and test baseline.
+New Leo systems include durable memory, learned and versioned skills, built-in specialist agents with automatic routing, OS/application-first capability discovery, permission brokerage, safe task execution and local voice.
 
 ### Non-negotiable requirements
 
@@ -92,7 +90,7 @@ This is Leo's custom versioning convention. It resembles a three-part version st
 | Fix an analyzer warning without adding behavior | `v0.1.1` | Small correction: PATCH |
 | Add the JARVIS-derived chat shell as a Leo feature | `v0.2.0` | Functional addition: MINOR |
 | Fix a static test exposed by the chat-shell integration | `v0.2.1` | Small correction: PATCH |
-| Integrate local NEXUS inference on Android | `v0.3.0` | Functional addition: MINOR |
+| Establish Leo local inference on Android | `v0.3.0` | Functional addition: MINOR |
 | Complete the first coherent, buildable Leo application on both supported platforms | `v1.0.0` | First buildable application: MAJOR becomes 1 |
 | Fix a Beta crash without adding a feature | `v1.0.1` | Small correction: PATCH |
 | Add a new capability during a justified Beta cycle | `v1.1.0` | New functionality: MINOR; affected tests must be repeated |
@@ -146,7 +144,7 @@ The examples show the bumping rule, not a promise that every listed feature will
 
 - Leo repository/workspace skeleton.
 - `VERSION = v0.1.0` and `RELEASE_CHANNEL = ALPHA`.
-- File-by-file JARVIS/NEXUS migration register.
+- File-by-file historical source migration register.
 - Dependency and toolchain compatibility matrix.
 - License/third-party notice register.
 - First architecture decision records and shared type contracts.
@@ -183,7 +181,7 @@ Alpha builds may compile for engineering validation, but `0.x` means the integra
 |---|---|---|---|
 | **v0.1.0** | Foundation | Source inventory, migration map, toolchains, contracts, CI, version policy | Reproducible foundation and migration decisions |
 | **v0.2.0** | Leo shell and JARVIS UI | Responsive Arabic-first chat workspace, local history/persistence, Markdown/math/code rendering, event-channel runtime boundary, no Hermes dependency | UI talks through a stable runtime boundary; local sessions survive restart; native runtime remains explicitly pending |
-| **v0.3.0** | NEXUS local runtime on Android | Port NEXUS runtime/model manager, GGUF import/validation, local llama.cpp generation, streaming, cancellation, resource fit estimation | Actual offline generation on supported Android hardware; model lifecycle survives repeated loads/unloads |
+| **v0.3.0** | Leo local runtime on Android | Establish Leo-owned model lifecycle, GGUF import/validation, local llama.cpp generation, streaming, cancellation and resource-fit estimation | Actual offline generation on supported Android hardware; model lifecycle survives repeated loads/unloads |
 | **v0.4.0** | Windows local runtime | Build the Windows x64 llama.cpp DLL, connect it through the shared Rust loader, add Windows memory probes and CI packaging | Actual offline generation on Windows; no UI-only or remote substitute accepted |
 | **v0.5.0** | Built-in agents and orchestration foundation | Built-in specialist roster, Arabic-normalized automatic routing, validated task DAG preview, typed Flutter bridge endpoints | Current source delivers a valid specialist-team plan; full agent execution, handoff, aggregation and cancellation remain required before this work package exits |
 | **v0.6.0** | Long-term memory foundation | SQLite schema/migrations, five memory kinds, pending/approved lifecycle, CRUD, source references, tags and Arabic-normalized BM25-style retrieval | Store and bridge APIs are implemented in source |
@@ -202,7 +200,7 @@ Alpha builds may compile for engineering validation, but `0.x` means the integra
 - Keep large model and voice weight files outside the source repository; manage them as separate, licensed model/voice packs.
 - Prefer a common domain contract with platform-specific implementations rather than platform checks spread throughout the Flutter UI.
 - Preserve working JARVIS rich-rendering code where it can be cleanly detached from Hermes.
-- Preserve NEXUS inference and orchestration foundations where tests and platform boundaries are valid; do not import Android-only assumptions into Windows.
+- Maintain the Leo-owned inference and orchestration foundations behind platform-neutral contracts; do not import Android-only assumptions into Windows.
 - Do not add a new embedded tool until the Capability Hub has checked for a native OS, installed-app, local CLI/API or MCP alternative.
 
 ---
@@ -228,7 +226,7 @@ Alpha builds may compile for engineering validation, but `0.x` means the integra
 ### Explicitly not required for v1.0.0 unless the Alpha evidence shows they are necessary
 
 - Distributed inference that splits one model across devices.
-- Cross-device task mesh / peer delegation. NEXUS peer code remains a candidate for a later release after separate threat modelling and physical-device tests.
+- Cross-device task mesh / peer delegation. Any future peer feature must be designed and reviewed as a Leo-owned capability after separate threat modelling and physical-device tests.
 - Fine-tuning/LoRA training on the Android device. Skill learning and durable memory are the first learning mechanisms; weight training is a later advanced capability.
 - Universal control of every third-party application. Use official APIs/intents/CLI first and supported UI automation as a fallback; unsupported applications must be reported honestly.
 - Cloud search, cloud models or cloud memory as a requirement.
@@ -352,7 +350,7 @@ During Alpha/Beta, artifacts are marked internal/test builds and must not be pre
 | Risk | Mitigation |
 |---|---|
 | JARVIS chat UI remains coupled to Hermes | Create and test `AssistantRuntime` boundary before importing AI-dependent features |
-| NEXUS Android-only native code blocks Windows | Build Windows adapter as a separate early milestone; require real local generation on Windows before v1.0.0 |
+| Platform-specific native assumptions block Windows | Keep a distinct Windows adapter behind the common Leo runtime contract; require real local generation on Windows before claiming platform support |
 | Flutter/Dart/package constraints conflict | Pin a common toolchain and resolve incompatibilities before feature migration |
 | Embedded tools make app large and duplicative | Mandatory OS/app-first Capability Hub; optional connectors are installed/discovered separately |
 | One model is too large for lower-end Android devices | Define hardware tiers, model fit checks, quantized model options and graceful fallback |
@@ -370,7 +368,7 @@ During Alpha/Beta, artifacts are marked internal/test builds and must not be pre
 
 These items are valuable but should not delay the first coherent, genuinely offline Android/Windows app unless testing shows they are prerequisites:
 
-- NEXUS-style encrypted peer discovery and task delegation over the local network.
+- Optional encrypted peer discovery and task delegation over the local network, designed and owned by Leo if approved later.
 - More advanced local RAG with embedding models and a vector index.
 - Local image/document vision and OCR pipeline.
 - Model fine-tuning/LoRA workflows on capable Windows hardware.
@@ -387,7 +385,7 @@ Every post-v1 capability remains subject to the same OS/app-first, least-privile
 The first implementation cycle begins with **Leo Alpha v0.1.0** and must proceed in this order:
 
 1. Establish the repository/workspace and commit the version/channel policy.
-2. Compute and record hashes of the supplied JARVIS and NEXUS archives; preserve the originals.
+2. Record provenance and hashes for the historical source inputs; retain only the archives explicitly approved for continued reference.
 3. Produce a file-by-file migration register and dependency/licensing inventory.
 4. Run fresh baseline Flutter and Rust checks where toolchains are available; report unavailable tools separately from failures.
 5. Pin the common Flutter/Dart/Rust/NDK/Windows build matrix.
@@ -702,7 +700,7 @@ The active execution order is therefore:
 
 | Order | Version / workstream | Status | Main work and exit condition |
 |---:|---|---|---|
-| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | End-to-end source/CI acceptance of the v1.0.0 baseline; threat model, dependency/license review, offline regression, accessibility/localization, runtime/memory/backup/recovery/privacy review, artifact integrity and release-blocker triage. Physical Android/Windows device/host matrices are explicitly excluded from this pre-release milestone and deferred. |
+| 1 | **v0.30.0 — Alpha integration freeze** | **ACTIVE** | End-to-end source/CI acceptance of the v1.0.0 baseline; dependency/license review, offline regression, Arabic UI/accessibility, runtime/memory/backup/recovery checks, artifact integrity and release-blocker triage. Full security/privacy review is deferred until after the first public Release. Physical Android/Windows device/host matrices are also deferred. |
 | 2 | **v1.0.0 — BETA then RELEASE** | NEXT | Feature freeze, automated regression and release preparation. Release documentation must disclose that physical Android/Windows qualification remains pending. |
 | 3 | **Deferred v0.28.0 — Android qualification** | POST-RELEASE | Two-device Android matrix: model loading/inference, storage, permissions, offline operation, voice, OS capabilities, encrypted memory and durable task/skill recovery. |
 | 4 | **Deferred v0.29.0 — Windows qualification** | POST-RELEASE | Supported Windows-host matrix: x64 DLL discovery, local inference, model/voice storage, file picker, OS handoffs, secure storage, encrypted memory and task/skill recovery. |
@@ -712,11 +710,11 @@ The active execution order is therefore:
 This milestone is an integration, audit and release-readiness pass, not a feature-expansion cycle. Its work packages are:
 
 1. Reconcile the implemented product against the v1.0.0 scope in section 6; identify missing implementations, stubs, unsupported states and misleading success messages.
-2. Re-run all automated jobs on the v0.30.0 source: version/source integrity, Python contracts, FRB generation, Dart format/analyze/tests, Rust format/tests/target checks/Clippy, Android ARM64 debug/release APK builds and Windows x64 native/debug app build.
-3. Review the threat model end-to-end: local model import and integrity, chat/session data, encrypted memory and secure keys, memory backup/restore, encrypted task checkpoints, skill import/learning, model-generated tool proposals, Capability Hub approval, native/FFI boundaries and diagnostics/logging.
+2. Re-run all automated jobs on the v0.30.0 source: version/source integrity, Python contracts, FRB generation, Dart format/analyze/tests, Rust format/tests/target checks/Clippy, Android ARM64 Release APK build and Windows x64 native/Flutter Release app build. Android Debug variants are disabled; CI and release packaging must not produce Debug artifacts.
+3. Leave the full security/privacy threat-model review deferred until after the first public Release, as explicitly approved by the owner. Track its required scope in `docs/audit/POST_RELEASE_FOLLOW_UPS.md`; do not describe the review as passed.
 4. Review direct/transitive dependency maintenance, known security concerns, license obligations, toolchain compatibility and package-size impact; update the dependency and licensing registers where needed.
 5. Review offline-first operation and all network-dependent actions. Offline or failed network paths must not claim that an email, message, upload or other external action succeeded.
-6. Review Arabic/English localization, accessibility labels/semantics, focus/keyboard behavior, empty/error/loading states and responsive layouts using source/widget tests and available CI checks.
+6. Keep the declared UI locale Arabic only for the first Release; preserve existing English strings/content. Review Arabic RTL accessibility labels/semantics, focus/keyboard behavior, empty/error/loading states and responsive layouts using source/widget tests and available CI checks.
 7. Review context-budget correctness, cancellation and session contention, memory-pressure failures, opt-in benchmark privacy/retention, encrypted memory migration/key rotation/backup/erase and task/skill recovery contracts.
 8. Verify package contents, ABI/ELF architecture, generated native library inclusion, checksums and reproducible CI artifacts. Production signing remains a Release-stage task.
 9. Create a release-blocker ledger and a v1.0.0 handoff report that labels each item as source-reviewed, automated-test verified, CI-qualified, physically qualified or deferred/unverified.
@@ -727,9 +725,9 @@ This milestone is an integration, audit and release-readiness pass, not a featur
 - Flutter Rust Bridge generation and generated-output checks pass without unexplained drift.
 - Dart format, Flutter analyze and Flutter tests pass.
 - Rust format, workspace tests, Android/Windows target checks and Clippy pass.
-- Android ARM64 debug and release APKs build and pass ZIP, ABI/ELF, alignment, required-native-library and checksum validation.
-- Windows x64 native backend and Flutter debug application build and package successfully.
-- Threat-model, privacy, dependency/license, offline, accessibility/localization and runtime-resilience reviews have evidence; no unresolved source-level critical/high finding or known data-loss/privilege-bypass/build-blocking issue is hidden.
+- Android ARM64 Release APK builds and passes ZIP, ABI/ELF, alignment, required-native-library and checksum validation; Debug Android variants are disabled.
+- Windows x64 native backend and Flutter Release application build and package successfully.
+- Full security/privacy review is recorded as deferred until after the first public Release, with the mandatory scope retained in `docs/audit/POST_RELEASE_FOLLOW_UPS.md`; it is not claimed as complete. Dependency/license, offline, accessibility/localization and runtime-resilience reviews have evidence or explicit tracked exceptions.
 - Open defects have an explicit release-blocker decision, owner and follow-up.
 - Beta/Release handoff documentation explicitly lists the deferred device/host qualification and forbids a `PLATFORM QUALIFIED` claim.
 

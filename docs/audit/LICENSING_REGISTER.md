@@ -1,13 +1,14 @@
-# Licensing and notices register — preliminary
+# Licensing and notices register — pre-Release
 
 | Source | Evidence in supplied archive | Current finding | Migration rule |
 |---|---|---|---|
 | J.A.R.V.I.R | Root `LICENSE` | MIT text present; copyright notice belongs to Hermes Mobile. `THIRD_PARTY_NOTICES.md` says JARVIS began from `veficos/hermes-mobile` and integrates Hermes Agent. | Preserve original license and notices for any reused code; do not rebrand away attribution. Review each vendored dependency. |
 | J.A.R.V.I.R third-party | `third_party/xterm/LICENSE`, `third_party/mermaid/LICENSE`, JetBrainsMono font license | Individual notices are present in the archive. | Retain notices if assets/code are copied. |
-| NEXUS | `Cargo.toml` workspace metadata says `license = "MIT"`; `licenses/llama.cpp-MIT.txt` is present | No root `LICENSE` file is present in the supplied ZIP. Selected NEXUS GGUF parser/native adapter files have been copied and adapted into this private development workspace for technical work. This does not establish a distribution license. Native llama.cpp source itself is fetched separately at a pinned upstream revision. | Keep adapted NEXUS-derived source private and do not distribute Leo source or binaries until the authoritative NEXUS license text and notice requirements are confirmed. Preserve the upstream llama.cpp license with the native adapter. |
-| New Leo files | Authored in this foundation workspace | Project-wide distribution license has not been selected. | Do not publish binaries/source until project ownership and license policy are confirmed. |
+| Leo-owned source | Authored and owned by the Leo project owner | First-party Leo code has no separate third-party project licence or attribution requirement. The owner confirmed that the earlier internal prototype/project is not a Leo dependency and grants no separate claim over Leo. | No external project attribution is required for Leo-owned code. Binary distribution must still include the actual third-party notices and package obligations. Publishing Leo source still requires a separate explicit source-license decision. |
 
-This is an archive-level preliminary register, not legal advice. SPDX metadata alone is not a substitute for retaining the actual license text and notices.
+**Ownership decision (2026-11-29):** Leo is the owner's independent first-party project. No separate internal-project license, attribution notice or external prototype archive is required for Leo-owned code. This decision does not remove or replace licenses for independent third-party components actually included in Leo.
+
+This is an engineering license register, not legal advice. SPDX metadata alone is not a substitute for retaining the actual license text and notices.
 
 
 ## Leo Alpha v0.6.0 additions

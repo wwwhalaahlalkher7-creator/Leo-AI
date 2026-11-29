@@ -1,4 +1,4 @@
-package ai.leo.leo_app
+package ai.leo.app
 
 import io.flutter.embedding.android.FlutterActivity
 

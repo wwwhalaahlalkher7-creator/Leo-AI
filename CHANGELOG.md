@@ -1,5 +1,16 @@
 ## v0.30.0 — ALPHA
 
+### Release-track adjustments — 2026-11-29
+- Replaced the obsolete chat welcome banner with accurate local-model setup instructions.
+- Confirmed Android namespace and public application ID as `ai.leo.app`, and moved the Android activity to the matching Kotlin package.
+- Declared Arabic as the only supported UI locale without deleting existing English strings or content.
+- Changed Android and Windows qualification workflows to build Release configurations only. Android Release no longer falls back to debug signing; production signing is supplied only through protected release secrets.
+- Added a manual, fail-closed production-release workflow, Windows portable Release packaging, and SHA-256 artifact checks.
+- Recorded owner confirmation that Leo is first-party source and does not require a separate internal-project license/attribution; independent third-party notices remain mandatory.
+- Added temporary post-Release follow-up and mandatory Release-experience checklists.
+- These changes prepare the Release pipeline; the channel remains `ALPHA`, and no public signed Release is claimed by this source change.
+
+
 ### Milestone kickoff — IN PROGRESS
 - Activated the Alpha integration-freeze and release-readiness milestone for the v1.0.0 application baseline.
 - Recorded the approved 2026-11-29 schedule change: original v0.28 Android and v0.29 Windows physical qualification are deferred until after the first RELEASE. Their evidence remains pending; no platform-qualified claim is made.
@@ -482,7 +493,7 @@ All notable Leo application changes are recorded here. Documentation-only change
 - The real llama.cpp adapter is implemented for Android ARM64 only; Windows native inference remains a planned Alpha milestone.
 - The Android NDK build is configured in CI but has not been executed in this development environment.
 - Rust/Flutter code generation, analysis, tests and platform builds must pass on CI or a machine with the pinned SDKs before this milestone is considered verified.
-- The adapted NEXUS source remains private pending confirmation of its redistribution license; no unverified adapted files are being released as third-party open source.
+- Confirmed that Leo has no separate internal-source licensing or attribution dependency. Third-party notices for libraries actually used by Leo remain mandatory.
 
 ## v0.2.0 — ALPHA
 
@@ -496,6 +507,6 @@ All notable Leo application changes are recorded here. Documentation-only change
 ## v0.1.0 — ALPHA
 
 - Establish Leo AI foundation workspace and module boundaries.
-- Preserve the original J.A.R.V.I.S and NEXUS source archives as immutable references.
+- Preserve the required J.A.R.V.I.S source reference archive for internal lineage verification.
 - Add initial shared domain contracts and runtime boundaries.
 - Add custom version policy validation and source baseline records.

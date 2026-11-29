@@ -1,6 +1,6 @@
 # Source baseline — Leo Alpha v0.1.0
 
-Date: 2026-11-15. The two source ZIPs supplied for this work are preserved byte-for-byte in `source_refs/`.
+Date: 2026-11-15. This is a historical inventory of the source ZIPs supplied at project kickoff. On 2026-11-29, the owner confirmed that the earlier local-runtime prototype was their own work and directed its archive to be removed from the current Leo tree. Only the J.A.R.V.I.R reference archive remains under `source_refs/`; the old inventory below is retained for provenance and is not a current external dependency or rights claim.
 
 ## Immutable archive references
 
@@ -32,7 +32,7 @@ The extracted tree totals 1,291 source files (J.A.R.V.I.R 1,017; NEXUS 274). Per
 - `native/llama/CMakeLists.txt` expects `LLAMA_CPP_SOURCE_DIR`; it builds an Android shared adapter named `nexus_llama_probe`.
 - NEXUS's Android bootstrap generates its `android/` scaffold; the ZIP does not include an Android platform project directory.
 - NEXUS has model management, GGUF inspection, resource policies, local SQLite, knowledge retrieval, agent catalog and sequential task orchestration. Its own README states one local model session and sequential execution rather than parallel inference.
-- NEXUS root `Cargo.toml` declares workspace MIT metadata, but a root `LICENSE` file is not present in the supplied ZIP. The llama.cpp MIT notice is included separately.
+- The historical prototype ZIP did not include a root `LICENSE` file. The owner has since confirmed that the prototype was owner-authored; no separate internal-project license or attribution is required. This does not affect the independent upstream llama.cpp MIT notice, which remains required.
 
 ## Baseline test execution
 

@@ -2783,7 +2783,7 @@ class _WelcomePanel extends StatelessWidget {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'واجهة المحادثة جاهزة. ربط محرك الذكاء المحلي قيد التطوير، ولن يعرض Leo إجابات وهمية قبل اكتماله.',
+                        'يعمل Leo محلياً باستخدام نموذج GGUF تختاره. إن لم يكن لديك نموذج محمّل بعد، افتح مكتبة النماذج لاستيراد ملف متوافق وتحميله، ثم ابدأ المحادثة.',
                         style: TextStyle(
                           color: Color(0xFFD5DCE8),
                           height: 1.5,

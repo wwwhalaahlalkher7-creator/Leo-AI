@@ -23,7 +23,7 @@ void main() {
     expect(find.text('Leo'), findsOneWidget);
     expect(find.text('مرحباً، أنا Leo'), findsOneWidget);
     expect(
-      find.textContaining('ربط محرك الذكاء المحلي قيد التطوير'),
+      find.textContaining('إن لم يكن لديك نموذج محمّل بعد'),
       findsOneWidget,
     );
   });

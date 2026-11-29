@@ -49,6 +49,11 @@ def validate_android_runner(app_dir: Path) -> list[str]:
     """Validate runner files and return a concise list of verified properties."""
     app_dir = app_dir.resolve()
     android_dir = app_dir / "android"
+    debug_manifest_file = android_dir / "app" / "src" / "debug" / "AndroidManifest.xml"
+    _require(
+        not debug_manifest_file.exists(),
+        "Android Debug manifest assets must be removed along with the disabled Debug variant.",
+    )
     gradle_file = android_dir / "app" / "build.gradle.kts"
     settings_candidates = (android_dir / "settings.gradle.kts", android_dir / "settings.gradle")
     settings_file = next((path for path in settings_candidates if path.is_file()), None)
@@ -149,9 +154,9 @@ def validate_android_runner(app_dir: Path) -> list[str]:
 
     gradle = gradle_file.read_text(encoding="utf-8")
     _require(
-        re.search(r'(?m)^\s*namespace\s*=\s*"ai\.leo\.leo_app"\s*$', gradle)
+        re.search(r'(?m)^\s*namespace\s*=\s*"ai\.leo\.app"\s*$', gradle)
         is not None,
-        "Android namespace must remain ai.leo.leo_app.",
+        "Android namespace must remain ai.leo.app.",
     )
     _require(
         re.search(r"(?m)^\s*compileSdk\s*=\s*36\s*$", gradle) is not None,
@@ -162,9 +167,23 @@ def validate_android_runner(app_dir: Path) -> list[str]:
         "Android minSdk must be pinned to API 28.",
     )
     _require(
-        re.search(r'(?m)^\s*applicationId\s*=\s*"ai\.leo\.leo_app"\s*$', gradle)
+        re.search(r'(?m)^\s*applicationId\s*=\s*"ai\.leo\.app"\s*$', gradle)
         is not None,
-        "Android applicationId must remain ai.leo.leo_app.",
+        "Android applicationId must remain ai.leo.app.",
+    )
+    _require(
+        'signingConfig = signingConfigs.getByName("debug")' not in gradle,
+        "Android Release must never fall back to the debug signing key.",
+    )
+    debug_variant_policy = (
+        r'(?s)androidComponents\s*\{.*?'
+        r'beforeVariants\(selector\(\)\.all\(\)\).*?'
+        r'variant\.buildType\s*==\s*"debug".*?'
+        r'variant\.enable\s*=\s*false'
+    )
+    _require(
+        re.search(debug_variant_policy, gradle) is not None,
+        "Android Debug variants must be disabled; only Release variants may be built.",
     )
     _require(
         re.search(r'(?m)^\s*ndkVersion\s*=\s*"30\.0\.16248370"\s*$', gradle)
@@ -293,7 +312,8 @@ def validate_android_runner(app_dir: Path) -> list[str]:
     return [
         "compileSdk=36",
         "minSdk=28",
-        "namespace/applicationId=ai.leo.leo_app",
+        "namespace/applicationId=ai.leo.app",
+        "Android Debug variants disabled; no Debug signing fallback",
         f"AGP={'.'.join(map(str, agp_version))}",
         f"Gradle={'.'.join(map(str, gradle_version))}",
         "legacy KGP/AGP DSL compatibility enabled",

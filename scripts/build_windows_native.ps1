@@ -25,6 +25,7 @@ if (-not $cmakeCommand) { throw 'CMake is required.' }
 cmake -S (Join-Path $RootDir 'native/llama') `
     -B $BuildDir `
     -A x64 `
+    -DCMAKE_CONFIGURATION_TYPES=Release `
     -DCMAKE_BUILD_TYPE=Release `
     -DCMAKE_C_COMPILER_LAUNCHER=sccache `
     -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `

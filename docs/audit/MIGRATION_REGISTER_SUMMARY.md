@@ -2,13 +2,17 @@
 
 - Total inventoried source entries: **1295**
 - J.A.R.V.I.R entries: **1017**
-- NEXUS entries: **4**
+- Owner-authored internal runtime prototype entries (historical source label): **4**
 
 ## Classification status
 
-- `ADAPTED_FROM_NEXUS`: **4**
+- `FIRST_PARTY_OWNER_AUTHORED`: **4**
 - `IMPLEMENTATION_ADAPTED`: **2**
 - `PATH_BASED`: **772**
 - `PATH_REVIEWED`: **517**
 
-NEXUS-derived runtime files have now been adapted into the private Leo workspace. Their distribution remains blocked until the NEXUS license is confirmed from an authoritative license file. The original source archives remain unchanged.
+## Owner decision — 2026-11-29
+
+The owner confirms the earlier internal runtime prototype and the adapted work recorded in this historical register were authored by the owner. They are now maintained as first-party Leo code. There is no separate internal-project license, external rights-holder or attribution requirement, and distribution of Leo-owned code is not blocked by the missing prototype `LICENSE` file described in the original archive snapshot.
+
+The earlier prototype archive has been removed from `source_refs/` and is not included in Leo's current source package. This register remains as historical migration provenance only; it does not establish a current external project relationship. Actual independent third-party components retain their own license and notice obligations.

@@ -73,5 +73,18 @@ if ($Content -notmatch '(?m)^cmake_minimum_required\(VERSION\s+3\.1[5-9]' -or
      $Content -notmatch '(?m)^cmake_policy\(SET CMP0091 NEW\)')) {
     throw 'Unable to enforce CMake 3.15/CMP0091 compatibility for Windows dependencies.'
 }
+
+# This project no longer produces Windows Debug/Profile configurations.
+# Keep the Visual Studio multi-config generator limited to the production Release target.
+$ReleaseConfigurations = 'set(CMAKE_CONFIGURATION_TYPES "Release" CACHE STRING "Leo supported Windows configuration" FORCE)'
+$Content = [regex]::Replace($Content, '(?m)^\s*set\(CMAKE_CONFIGURATION_TYPES[^\r\n]*\)\s*\r?\n?', '')
+$MinimumLinePattern = '(?m)^(cmake_minimum_required\(VERSION[^\r\n]*\))'
+if (-not [regex]::IsMatch($Content, $MinimumLinePattern)) {
+    throw 'Unable to place the Release-only Windows configuration policy after cmake_minimum_required.'
+}
+$Content = ([regex]::new($MinimumLinePattern)).Replace($Content, ('$1' + "`r`n" + $ReleaseConfigurations), 1)
+if ($Content -notmatch '(?m)^set\(CMAKE_CONFIGURATION_TYPES "Release" CACHE STRING .* FORCE\)$') {
+    throw 'Windows runner is not restricted to Release configuration.'
+}
 Set-Content -Path $RunnerCMake -Value $Content -Encoding utf8
-Write-Host 'Windows runner prepared with CMake >= 3.15 for audioplayers_windows.'
+Write-Host 'Windows runner prepared with Release-only CMake configuration and CMake >= 3.15 for audioplayers_windows.'

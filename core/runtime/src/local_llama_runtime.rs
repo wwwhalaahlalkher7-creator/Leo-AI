@@ -1,4 +1,4 @@
-//! Leo adapter around the NEXUS-derived Android/Windows llama.cpp native backend.
+//! Leo's Android/Windows llama.cpp native backend adapter.
 //!
 //! The native C ABI is kept behind `native::engine`; this layer implements
 //! Leo's shared runtime contract and model-catalogue preflight.

@@ -50,7 +50,7 @@ if [[ "${SCAFFOLD_READY}" != "1" ]]; then
   }
 
   trap restore_pubspec_lock EXIT
-  flutter create --platforms=android --org ai.leo --project-name leo_app --no-pub .
+  flutter create --platforms=android --org ai.leo --project-name app --no-pub .
   restore_pubspec_lock
 fi
 python3 - <<'PY_ANDROID'
@@ -64,10 +64,27 @@ text = text.replace('ndkVersion = flutter.ndkVersion', 'ndkVersion = "30.0.16248
 path.write_text(text, encoding="utf-8")
 if "compileSdk = 36" not in text:
     raise SystemExit("Unable to pin the Android compile SDK to API 36.")
+text = re.sub(r'(?m)^\s*namespace\s*=\s*"[^"]+"\s*$', '    namespace = "ai.leo.app"', text)
+text = re.sub(r'(?m)^\s*applicationId\s*=\s*"[^"]+"\s*$', '        applicationId = "ai.leo.app"', text)
+path.write_text(text, encoding="utf-8")
+if 'namespace = "ai.leo.app"' not in text or 'applicationId = "ai.leo.app"' not in text:
+    raise SystemExit("Android runner must use the public application ID ai.leo.app.")
 if "minSdk = 28" not in text:
     raise SystemExit("Unable to set the Android minimum SDK to API 28.")
 if 'ndkVersion = "30.0.16248370"' not in text:
     raise SystemExit("Unable to pin the Android Gradle runner to NDK 30.0.16248370.")
+
+# Reapply signing and Debug-variant policy after any Flutter scaffold generation.
+# This removes Flutter template defaults that can sign Release with the debug key.
+PY_ANDROID
+python3 "${ROOT_DIR}/scripts/configure_android_release_gradle.py" "${APP_DIR}/android/app/build.gradle.kts"
+# The Android Debug variant is disabled; discard Flutter template-only Debug manifest files too.
+rm -f "${APP_DIR}/android/app/src/debug/AndroidManifest.xml"
+rmdir "${APP_DIR}/android/app/src/debug" 2>/dev/null || true
+python3 - <<'PY_ANDROID'
+from pathlib import Path
+import re
+text = Path("android/app/build.gradle.kts").read_text(encoding="utf-8")
 
 # The qualification APK must not inherit 32-bit or emulator ABIs from a
 # transitive AAR. Restrict Android packaging explicitly, not only Flutter's

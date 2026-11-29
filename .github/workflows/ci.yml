@@ -121,7 +121,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   android-app:
-    name: Android ARM64 debug + release qualification build
+    name: Android ARM64 Release qualification build
     needs: [foundation, full-stack]
     runs-on: ubuntu-latest
     env:
@@ -191,9 +191,8 @@ jobs:
           repository: ggml-org/llama.cpp
           ref: cd959bae99ff4bed22bef2604f45241c09bbb8c8
           path: third_party/llama.cpp
-      - name: Build and verify Android ARM64 debug + release APKs
+      - name: Build and verify Android ARM64 Release APK
         env:
-          LEO_ANDROID_BUILD_MODE: both
           LEO_SKIP_BRIDGE_GENERATION: '1'
         run: bash scripts/build_android_app.sh
       - name: Show native compiler cache statistics
@@ -202,9 +201,8 @@ jobs:
       - name: Upload Android ARM64 qualification APKs and native checksums
         uses: actions/upload-artifact@v4
         with:
-          name: leo-alpha-android-arm64-qualification
+          name: leo-android-arm64-release-qualification
           path: |
-            apps/leo_app/build/app/outputs/flutter-apk/app-debug.apk
             apps/leo_app/build/app/outputs/flutter-apk/app-release.apk
             apps/leo_app/build/app/outputs/flutter-apk/SHA256SUMS.txt
             build/android-native/arm64-v8a/SHA256SUMS.txt
@@ -212,7 +210,7 @@ jobs:
           retention-days: 14
 
   windows-app:
-    name: Windows x64 debug application + local native runtime
+    name: Windows x64 Release application + local native runtime
     needs: [foundation, full-stack]
     runs-on: windows-latest
     env:
@@ -276,20 +274,23 @@ jobs:
       - name: Show native compiler cache statistics
         shell: pwsh
         run: sccache --show-stats
-      - name: Build Windows x64 debug application
+      - name: Build Windows x64 Release application
         working-directory: apps/leo_app
-        run: flutter build windows --debug
+        run: flutter build windows --release
       - name: Package Windows native backend beside executable
         shell: pwsh
         run: |
-          $runner = 'apps/leo_app/build/windows/x64/runner/Debug'
-          New-Item -ItemType Directory -Path $runner -Force | Out-Null
+          $runner = 'apps/leo_app/build/windows/x64/runner/Release'
+          if (-not (Test-Path $runner)) { throw 'Windows Release runner directory is missing.' }
           Copy-Item 'build/windows-native/x64/leo_llama_backend.dll' $runner -Force
           Copy-Item 'build/windows-native/x64/SHA256SUMS.txt' $runner -Force
-      - name: Upload Windows debug directory
+      - name: Create Windows portable Release archive
+        shell: pwsh
+        run: ./scripts/package_windows_release.ps1
+      - name: Upload Windows Release package
         uses: actions/upload-artifact@v4
         with:
-          name: leo-alpha-windows-x64-debug
-          path: apps/leo_app/build/windows/x64/runner/Debug/
+          name: leo-windows-x64-release-qualification
+          path: build/release/windows-x64/Leo-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
