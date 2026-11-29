@@ -35,7 +35,7 @@ class _LeoSplashGateState extends State<LeoSplashGate> {
       switchOutCurve: Curves.easeIn,
       layoutBuilder: (current, previous) => Stack(
         fit: StackFit.expand,
-        children: [...previous, if (current != null) current],
+        children: [...previous, ?current],
       ),
       child: _finished
           ? KeyedSubtree(
@@ -160,9 +160,7 @@ class _LeoSplashScreenState extends State<LeoSplashScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        CustomPaint(
-          painter: _CosmosPainter(t: t, bloom: bloom),
-        ),
+        CustomPaint(painter: _CosmosPainter(t: t, bloom: bloom)),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
