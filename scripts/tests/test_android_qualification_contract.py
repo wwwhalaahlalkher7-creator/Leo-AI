@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -289,8 +291,35 @@ class AndroidQualificationContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             apk = Path(temp_dir) / "bundled-model.apk"
             create_fake_apk(apk, include_model=True)
-            with self.assertRaisesRegex(AndroidApkValidationError, "must be imported by the user"):
+            with self.assertRaisesRegex(AndroidApkValidationError, "not declared in config/bundled_assets.json"):
                 validate_android_apk(apk)
+
+    def _declare_bundled_model(self, temp_dir: str, sha256: str, max_bytes: int = 1024) -> Path:
+        config = Path(temp_dir) / "bundled_assets.json"
+        config.write_text(json.dumps({"schema_version": 1, "assets": [{
+            "id": "test-model", "apk_path": "assets/models/test.gguf", "sha256": sha256,
+            "max_bytes": max_bytes, "license": "test", "upstream": "test",
+        }]}), encoding="utf-8")
+        return config
+
+    def test_apk_validation_accepts_declared_bundled_asset_with_matching_hash(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            apk = Path(temp_dir) / "declared-model.apk"
+            create_fake_apk(apk, include_model=True)
+            config = self._declare_bundled_model(temp_dir, hashlib.sha256(b"not-a-real-model").hexdigest())
+            result = validate_android_apk(apk, bundled_assets_config=config)
+        self.assertEqual(result["abi"], "arm64-v8a")
+
+    def test_apk_validation_rejects_declared_asset_with_wrong_hash_or_size(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            apk = Path(temp_dir) / "declared-model.apk"
+            create_fake_apk(apk, include_model=True)
+            wrong_hash = self._declare_bundled_model(temp_dir, "0" * 64)
+            with self.assertRaisesRegex(AndroidApkValidationError, "declared SHA-256"):
+                validate_android_apk(apk, bundled_assets_config=wrong_hash)
+            too_small = self._declare_bundled_model(temp_dir, hashlib.sha256(b"not-a-real-model").hexdigest(), max_bytes=4)
+            with self.assertRaisesRegex(AndroidApkValidationError, "max_bytes"):
+                validate_android_apk(apk, bundled_assets_config=too_small)
 
     def test_runner_validation_accepts_minimum_sdk_and_backup_security_contract(self):
         with tempfile.TemporaryDirectory() as temp_dir:

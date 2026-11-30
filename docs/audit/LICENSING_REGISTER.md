@@ -36,3 +36,11 @@ These notices document the declared direct dependency license metadata. The full
 ## Leo Alpha v0.21.0 additions
 
 - `flutter_secure_storage` `11.2.0`: BSD-3-Clause; used for local encrypted task checkpoints on Android and Windows. The upstream BSD 3-Clause license is retained in `licenses/flutter_secure_storage-BSD-3-Clause.txt`. Package platform/security/build requirements are documented in `docs/audit/TOOLCHAIN_MATRIX.md`.
+
+
+## ADR-0031 addition: bundled Moonshine Base (Arabic) ASR
+
+- Model: `sherpa-onnx-moonshine-base-ar-quantized-2026-02-27` (encoder and merged decoder in `.ort`, `tokens.txt`), distributed unmodified with the pinned SHA-256 values in `config/bundled_assets.json`.
+- Licence: Moonshine AI Community License (the upstream `LICENSE` is copied to `licenses/Moonshine-AI-Community-License.txt`). It allows research and non-commercial use free of charge, and limited commercial use only below US $1,000,000 annual revenue. The project owner stated on 2026-11-30 that Leo AI is non-profit, so it is treated as a Non-Commercial Purpose. If Leo ever becomes commercial or monetized, this must be re-reviewed before release.
+- Obligations: ship a copy of the licence and the attribution notice (`licenses/moonshine-NOTICE.txt`), and prominently display "Powered by Moonshine AI" in the user interface, about page or product documentation. **Release blocker:** the in-app "Powered by Moonshine AI" line is not implemented yet.
+- This is an engineering licence register, not legal advice.

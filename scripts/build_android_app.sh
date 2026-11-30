@@ -28,6 +28,9 @@ mkdir -p "${APP_DIR}/android/app/src/main/jniLibs/arm64-v8a"
 cp "${NATIVE_DIR}/libleo_llama_backend.so" "${APP_DIR}/android/app/src/main/jniLibs/arm64-v8a/"
 cp "${NATIVE_DIR}/libc++_shared.so" "${APP_DIR}/android/app/src/main/jniLibs/arm64-v8a/"
 
+# Declared bundled assets are fetched from their pinned upstream and verified (ADR-0031).
+python3 "${ROOT_DIR}/scripts/fetch_bundled_assets.py"
+
 cd "${APP_DIR}"
 APK_OUTPUT_DIR="${APP_DIR}/build/app/outputs/flutter-apk"
 ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"

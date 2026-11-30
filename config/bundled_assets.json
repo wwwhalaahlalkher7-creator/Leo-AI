@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "policy": "Only assets declared here may be packaged inside the application. Every entry needs an exact APK path, a pinned SHA-256, a size cap, a licence and its upstream. Large model weights are downloaded or imported, never bundled. Declared files are not committed to Git: scripts/fetch_bundled_assets.py downloads the pinned upstream archive at build time and verifies every file before packaging. Declared assets are copied to app-private storage on first launch and verified against the same SHA-256.",
+  "required_fields": [
+    "id",
+    "apk_path",
+    "sha256",
+    "max_bytes",
+    "license",
+    "upstream",
+    "fetch"
+  ],
+  "assets": [
+    {
+      "id": "moonshine-base-ar/encoder_model.ort",
+      "apk_path": "assets/flutter_assets/assets/bundled/moonshine-base-ar/encoder_model.ort",
+      "sha256": "68e50ebe0317ce909f098044a5dda2a76e6b86dc882829a317771fbafc5826ae",
+      "max_bytes": 31326824,
+      "license": "Moonshine AI Community License (non-commercial; Leo AI is non-profit)",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "fetch": {
+        "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        "archive_sha256": "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b",
+        "member": "sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/encoder_model.ort",
+        "destination": "apps/leo_app/assets/bundled/moonshine-base-ar/encoder_model.ort"
+      }
+    },
+    {
+      "id": "moonshine-base-ar/decoder_model_merged.ort",
+      "apk_path": "assets/flutter_assets/assets/bundled/moonshine-base-ar/decoder_model_merged.ort",
+      "sha256": "8f272cb50818e28ad86bbffc21e1450a4d57155e95f099ca6a236f38f4d9eafb",
+      "max_bytes": 109424552,
+      "license": "Moonshine AI Community License (non-commercial; Leo AI is non-profit)",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "fetch": {
+        "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        "archive_sha256": "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b",
+        "member": "sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/decoder_model_merged.ort",
+        "destination": "apps/leo_app/assets/bundled/moonshine-base-ar/decoder_model_merged.ort"
+      }
+    },
+    {
+      "id": "moonshine-base-ar/tokens.txt",
+      "apk_path": "assets/flutter_assets/assets/bundled/moonshine-base-ar/tokens.txt",
+      "sha256": "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049",
+      "max_bytes": 549350,
+      "license": "Moonshine AI Community License (non-commercial; Leo AI is non-profit)",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "fetch": {
+        "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        "archive_sha256": "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b",
+        "member": "sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/tokens.txt",
+        "destination": "apps/leo_app/assets/bundled/moonshine-base-ar/tokens.txt"
+      }
+    },
+    {
+      "id": "moonshine-base-ar/LICENSE",
+      "apk_path": "assets/flutter_assets/assets/bundled/moonshine-base-ar/LICENSE",
+      "sha256": "6148d7574a6554b7379b633cfd4c4fe5840c3f548d13bc83e00b52dc6fa00abd",
+      "max_bytes": 13344,
+      "license": "Moonshine AI Community License (non-commercial; Leo AI is non-profit)",
+      "upstream": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+      "fetch": {
+        "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-ar-quantized-2026-02-27.tar.bz2",
+        "archive_sha256": "4d3f16fe354d8536d3323d3eaf4c12fafb1976b5dc0a12862ab25934da94285b",
+        "member": "sherpa-onnx-moonshine-base-ar-quantized-2026-02-27/LICENSE",
+        "destination": "apps/leo_app/assets/bundled/moonshine-base-ar/LICENSE"
+      }
+    }
+  ]
+}

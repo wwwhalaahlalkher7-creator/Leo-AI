@@ -63,6 +63,10 @@ Only active skills with a passing latest preflight are retrieved. At most two hi
 - No skill script or shell command is executed by this engine.
 - Preflight is heuristic structure checking, not scenario simulation or proof of runtime safety.
 
+## Planned network import (ADR-0031)
+
+Skills may later be fetched from an HTTPS URL or a GitHub file pinned to a commit SHA, only after an explicit user action. The fetched text is untrusted, starts `proposed`/inactive, is previewed, and goes through the same preflight and activation as any import. Scripts and binaries are never fetched or executed.
+
 ## Deferred
 
 Automatic skill extraction from completed-task execution traces; isolated scenario simulation; full SKILL.md folder/ZIP support; signed provenance; dependency/conflict management; encrypted skill storage.

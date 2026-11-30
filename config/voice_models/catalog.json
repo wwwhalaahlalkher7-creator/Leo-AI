@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "model_policy": "Optional model packs are user-imported into app-private storage; they are not bundled in the base application installer.",
+  "model_policy": "Optional model packs are installed into app-private storage by user import or by an explicit, user-approved download that is verified against a pinned SHA-256. Only assets declared in config/bundled_assets.json may be packaged inside the installer.",
   "packs": [
     {
       "id": "qwen3-asr-0.6b-int8",
@@ -58,7 +58,7 @@
         "tokenizer_files_combined": 4.2
       },
       "runtime_behavior": "Offline transcription after the user stops push-to-talk capture; model inference is executed in a worker isolate.",
-      "redistribution": "Not bundled. User downloads/imports the upstream weights; verify the model card and applicable weight license before redistribution."
+      "redistribution": "Not bundled by default. Installed by user import or an approved download of the upstream weights; verify the model card and applicable weight license before redistribution."
     },
     {
       "id": "silero-vad",
@@ -75,7 +75,7 @@
         "silero_vad.onnx"
       ],
       "runtime_behavior": "Optional local endpointing. A completed speech segment after minimum silence invokes the existing stop-and-transcribe flow. Manual stop and the 30-second capture cap remain enabled.",
-      "redistribution": "Not bundled. User downloads/imports the upstream ONNX model; review the upstream project and model notices before redistribution."
+      "redistribution": "Not bundled by default. Installed by user import or an approved download of the upstream ONNX model; review the upstream project and model notices before redistribution."
     },
     {
       "id": "supertonic-3-int8",
@@ -129,7 +129,7 @@
       ],
       "speaker_id_default": 0,
       "runtime_behavior": "Offline TTS synthesis in a worker isolate to a temporary WAV file, followed by local playback.",
-      "redistribution": "Not bundled. User downloads/imports the upstream weights; verify the model card and applicable weight license before redistribution.",
+      "redistribution": "Not bundled by default. Installed by user import or an approved download of the upstream weights; verify the model card and applicable weight license before redistribution.",
       "languages_enabled_in_leo": [
         "ar",
         "en"

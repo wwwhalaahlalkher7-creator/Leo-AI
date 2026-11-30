@@ -94,7 +94,8 @@ class OfflineVoiceContractTests(unittest.TestCase):
         return re.findall(r"'([^']+)'", match.group(1))
 
     def test_voice_weights_are_optional_and_not_bundled_as_flutter_assets(self):
-        self.assertIn("Optional model packs are user-imported", self.catalog["model_policy"])
+        self.assertIn("user import or by an explicit, user-approved download", self.catalog["model_policy"])
+        self.assertIn("config/bundled_assets.json", self.catalog["model_policy"])
         assets = ROOT / "apps/leo_app/assets"
         if assets.exists():
             model_files = [

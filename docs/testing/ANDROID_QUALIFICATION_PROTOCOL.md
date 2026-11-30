@@ -28,7 +28,7 @@ The CI quality gate and Android build job must both pass. Python contract tests,
 6. Android ARM64 Rust compilation and pinned NDK/CMake/llama.cpp native adapter build.
 7. Native C ABI export checks and Android ELF checks.
 8. Generated runner validation: application ID `ai.leo.app`, minSdk 28, backup disabled, SharedPreferences excluded from cloud and device transfer, and no broad storage/package-visibility permissions.
-9. Release APK ZIP integrity; required `libleo_llama_backend.so` and `libc++_shared.so`; every packaged `.so` must be 64-bit little-endian AArch64; no unexpected ABI; no bundled GGUF/ONNX/voice/model weights.
+9. Release APK ZIP integrity; required `libleo_llama_backend.so` and `libc++_shared.so`; every packaged `.so` must be 64-bit little-endian AArch64; no unexpected ABI; no GGUF/ONNX/ORT/voice/model weights except assets declared in `config/bundled_assets.json`, whose path, size cap and SHA-256 are verified.
 10. Verify the production APK signature and compare its signer SHA-256 fingerprint with the certificate for the exact production keystore alias; verify the APK checksum manifest, write the packaged APK SHA-256 manifest, and retain the certificate/checksum metadata with the CI artifact.
 11. Clean-install and launch the ARM64 APK on an API 35 x86_64 Google APIs emulator using Android ABI translation; require a live application process and resumed `ai.leo.app/.MainActivity`, and reject fatal Java/JNI/native startup errors before uploading the artifact. Pull-request APKs remain unsigned in the artifact; only a temporary copy receives an ephemeral CI test key for emulator installation.
 

@@ -1,0 +1,4 @@
+This Moonshine AI Model is licensed under the Moonshine AI Community License, Copyright © Moonshine AI Ltd. All Rights Reserved
+
+Model: Moonshine Base (Arabic), quantized, as packaged by sherpa-onnx (sherpa-onnx-moonshine-base-ar-quantized-2026-02-27). Leo AI bundles the files unmodified.
+Powered by Moonshine AI

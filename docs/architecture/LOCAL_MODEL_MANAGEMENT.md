@@ -6,7 +6,7 @@ Status: Alpha implementation in progress (v0.17.0). Leo includes a platform-neut
 
 - Keep model weights outside the app binary and platform package.
 - Store only metadata and relative paths in Leo's private model directory.
-- Import user-selected GGUF files offline; no model download service is required.
+- Import user-selected GGUF files offline; this stays supported and is never replaced. An optional, explicit, user-approved download service with hardware-aware recommendations is planned (ADR-0031); it never runs silently.
 - Stage, inspect, hash, and validate a model before committing its catalogue entry.
 - Keep RAM requirements unknown until a reliable estimate exists; never mark an uninspected model as ready.
 - Re-check the canonical path, recorded file size, and optional SHA-256 checksum before native loading.
@@ -47,7 +47,7 @@ The Flutter app exposes the Rust model library through `flutter_rust_bridge` 2.1
 
 The current controls support listing, importing, GGUF inspection, checksum verification, loading, unloading, cache clearing and removal. Import is local-only and uses the platform file picker, so Leo does not need broad storage permission merely to import a user-selected model. GGUF files are recorded as portable across platforms; loading is enabled only when the current platform reports a loaded native backend.
 
-Model files are large user data and are never committed to Git or bundled by default. This keeps the app package small and leaves model licensing and storage choice explicit.
+Model files are large user data and are never committed to Git or bundled by default. This keeps the app package small and leaves model licensing and storage choice explicit. Downloads (ADR-0031, not yet implemented) must pass through the same staging, header inspection and SHA-256 validation as an import, against a hash pinned in the catalogue.
 
 
 ## Resource policy (Alpha v0.17.0)

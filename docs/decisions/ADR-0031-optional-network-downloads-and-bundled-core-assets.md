@@ -1,0 +1,26 @@
+# ADR-0031: Optional network access, hardware-aware model downloads, GitHub skill import and declared bundled assets
+
+- Status: Proposed (policy change; implementation not started)
+- Date: 2026-11-30
+- Amends: ADR-0007 (no download service), ADR-0013 (no remote skill import), ADR-0018 and ADR-0020 (no download/bundling of voice assets)
+
+## Context
+
+Leo has been strictly local: the main Android manifest declares no network permission, models and voice packs are only user-imported, skills are only user-authored or imported from a local file, and the APK verifier rejects every model-like file. The product owner wants to (1) install skills from GitHub without growing the app, (2) ship a small set of core assets inside the app, and (3) recommend and download models that fit the device, while keeping local GGUF import.
+
+## Decision
+
+1. **Offline-first is retained.** Chat, memory, skills, local import and local inference must keep working with no network. Network is used only after an explicit user action; there is no background sync, telemetry, analytics or automatic update check.
+2. **Network permission.** The Android main manifest declares `INTERNET` and `ACCESS_NETWORK_STATE` (the latter only to offer a Wi-Fi-only default). Windows needs no declaration.
+3. **One network gateway.** All network access goes through a single gateway with an HTTPS-only allowlist of hosts (initially model hosting and GitHub), size limits, timeouts and resume support. Skills and agents cannot open connections themselves; the gateway is a capability that passes through the Capability Broker with first-use consent.
+4. **Downloads are staged and verified.** A download is written to private staging, checked for free space, size and format (GGUF header or pack structure), hashed, compared with the pinned SHA-256 in the catalogue and only then published atomically. A mismatch never reaches the model library. Gated or restricted licences are shown and accepted by the user; Leo never accepts them silently.
+5. **Hardware-aware catalogue.** Catalogue entries carry URL, size, SHA-256, licence, quantization and a minimum-RAM estimate computed with the existing admission formula (file bytes + 12.5% + 384 MiB + 128 MiB per 2048 context tokens). Recommendations filter by device memory with a safety margin; the live `MemAvailable` / `GlobalMemoryStatusEx` check before loading is unchanged. Local GGUF import remains fully supported.
+6. **Skills from GitHub.** A skill may be fetched from an HTTPS URL or a GitHub file pinned to a commit SHA. The content is untrusted text, enters as `proposed`/inactive, shows a preview, and still needs preflight and explicit activation. Scripts, executables and binaries are never imported or run. Folder/ZIP skill packs with reference files remain deferred and, when added, stay text-only.
+7. **Declared bundled assets.** Anything shipped inside the installer must be declared in `config/bundled_assets.json` with an exact APK path, pinned SHA-256, `max_bytes`, licence and upstream. `scripts/verify_android_apk.py` rejects any model-like file (including `.ort`) that is not declared or does not match. Declared assets are copied to app-private storage on first launch (in the background, with progress) and verified. Already-compressed ONNX/ORT weights gain almost nothing from an extra archive, and unpacking duplicates storage, so assets are stored as plain files and copied, not zipped. Large weights (the current Qwen3-ASR pack is about 0.94 GB) are downloaded, not bundled.
+8. **Bundled Arabic speech model: Moonshine Base (Arabic), selected 2026-11-30.** Package `sherpa-onnx-moonshine-base-ar-quantized-2026-02-27`: Arabic only, about 141 MB (134.8 MiB) on disk versus about 0.94 GB for the Qwen3-ASR pack, which stays an optional download. It is licensed under the Moonshine AI Community License (non-commercial; free below US $1M revenue), which fits because Leo AI is non-profit; see `docs/audit/LICENSING_REGISTER.md` for obligations. The files are not committed to Git: `scripts/fetch_bundled_assets.py` downloads the pinned upstream archive at build time (called from `scripts/build_android_app.sh`) and verifies every file. Still open: Arabic quality (including Sudanese dialect) must be measured with `scripts/voice_eval.py` on real consented phrases (the single official sample in the upstream docs decoded imperfectly), the `.ort` files must be confirmed to load with the pinned `sherpa_onnx` runtime on a device, the first-launch copy to private storage and the Moonshine recogniser wiring in `LeoVoiceService` are not implemented, and the "Powered by Moonshine AI" display is required before release.
+
+## Consequences
+
+- Positive: smaller base app, per-user feature set, models matched to the device, a stronger integrity story (pinned upstream hashes replace the local-baseline-only check).
+- Negative: a new attack surface (network gateway, remote catalogue, remote skill text), store-policy and licence obligations for bundled weights, and updates to qualification tests that previously asserted "no network" and "no bundled weights".
+- Unchanged: skills grant no permissions; sensitive actions still require per-action confirmation; no skill script is executed.

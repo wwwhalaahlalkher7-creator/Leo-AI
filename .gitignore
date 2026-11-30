@@ -64,3 +64,7 @@ third_party/llama.cpp/
 __pycache__/
 *.py[cod]
 *.iml
+
+# Bundled assets are fetched and hash-verified at build time (ADR-0031)
+apps/leo_app/assets/bundled/*/*
+!apps/leo_app/assets/bundled/*/.gitkeep

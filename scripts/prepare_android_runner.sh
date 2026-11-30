@@ -148,6 +148,15 @@ if not manifest.is_file():
     raise SystemExit("AndroidManifest.xml is missing after runner generation.")
 manifest_text = manifest.read_text(encoding="utf-8")
 import re
+# ADR-0031: network is allowed for explicit user-initiated downloads only.
+for network_permission in ("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"):
+    if network_permission not in manifest_text:
+        manifest_text = re.sub(
+            r"(<manifest\b[^>]*>)",
+            lambda match: match.group(1) + f'\n    <uses-permission android:name="{network_permission}"/>',
+            manifest_text,
+            count=1,
+        )
 application = re.search(r"<application\b[^>]*>", manifest_text, flags=re.DOTALL)
 if application is None:
     raise SystemExit("Android manifest has no application element.")

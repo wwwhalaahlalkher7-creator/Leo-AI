@@ -41,6 +41,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/leo_ribbon.png
+    - assets/bundled/moonshine-base-ar/
 
 dependency_overrides:
   # 1.1.0+ adds Android 16 KB page-size support; 1.1.1 also tracks Cargo/toolchain

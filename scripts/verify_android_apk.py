@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -21,7 +22,9 @@ MODEL_SUFFIXES = {
     ".tflite",
     ".pt",
     ".pth",
+    ".ort",
 }
+BUNDLED_ASSETS_CONFIG = Path(__file__).resolve().parents[1] / "config" / "bundled_assets.json"
 
 
 class AndroidApkValidationError(ValueError):
@@ -31,6 +34,23 @@ class AndroidApkValidationError(ValueError):
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise AndroidApkValidationError(message)
+
+
+def _load_declared_bundled_assets(config_path: Path) -> dict[str, dict[str, object]]:
+    """Return bundled-asset declarations keyed by APK path (ADR-0031)."""
+    if not config_path.is_file():
+        return {}
+    document = json.loads(config_path.read_text(encoding="utf-8"))
+    declared: dict[str, dict[str, object]] = {}
+    for entry in document.get("assets", []):
+        apk_path = str(entry.get("apk_path", ""))
+        _require(bool(apk_path), "A bundled-asset declaration has no apk_path.")
+        _require(
+            len(str(entry.get("sha256", ""))) == 64 and int(entry.get("max_bytes", 0)) > 0,
+            f"Bundled asset {apk_path} must declare a SHA-256 and a positive max_bytes.",
+        )
+        declared[apk_path] = entry
+    return declared
 
 
 def _is_arm64_elf(header: bytes) -> bool:
@@ -84,8 +104,13 @@ def _verify_elf_load_alignment(native_file, member_name: str, file_size: int) ->
     return load_alignments
 
 
-def validate_android_apk(apk_path: Path) -> dict[str, object]:
+def validate_android_apk(
+    apk_path: Path,
+    bundled_assets_config: Path = BUNDLED_ASSETS_CONFIG,
+    require_declared_present: bool = False,
+) -> dict[str, object]:
     apk_path = apk_path.resolve()
+    declared_assets = _load_declared_bundled_assets(bundled_assets_config)
     _require(apk_path.is_file(), f"APK does not exist: {apk_path}")
     _require(apk_path.stat().st_size > 0, "APK is empty.")
 
@@ -133,11 +158,34 @@ def validate_android_apk(apk_path: Path) -> dict[str, object]:
                     and PurePosixPath(name).suffix.lower() in {".bin", ".model", ".data"}
                 )
             )
+            undeclared = [name for name in bundled_models if name not in declared_assets]
             _require(
-                not bundled_models,
-                "Model/voice weight files must be imported by the user, not bundled: "
-                + ", ".join(bundled_models[:8]),
+                not undeclared,
+                "Model/voice weight files not declared in config/bundled_assets.json "
+                "must be downloaded or imported, not bundled: " + ", ".join(undeclared[:8]),
             )
+            if require_declared_present:
+                missing = sorted(name for name in declared_assets if name not in names)
+                _require(
+                    not missing,
+                    "Declared bundled assets are missing from the APK: " + ", ".join(missing[:8]),
+                )
+            for name, entry in declared_assets.items():
+                if name not in names:
+                    continue
+                info = archive.getinfo(name)
+                _require(
+                    info.file_size <= int(entry["max_bytes"]),
+                    f"Bundled asset exceeds its declared max_bytes: {name}",
+                )
+                asset_digest = hashlib.sha256()
+                with archive.open(name) as asset_file:
+                    for chunk in iter(lambda: asset_file.read(1024 * 1024), b""):
+                        asset_digest.update(chunk)
+                _require(
+                    asset_digest.hexdigest() == str(entry["sha256"]).lower(),
+                    f"Bundled asset does not match its declared SHA-256: {name}",
+                )
     except zipfile.BadZipFile as error:
         raise AndroidApkValidationError(f"APK is not a valid ZIP archive: {error}") from error
 
@@ -162,7 +210,7 @@ def main() -> int:
     parser.add_argument("apk", type=Path, help="APK produced by Flutter for android-arm64")
     args = parser.parse_args()
     try:
-        result = validate_android_apk(args.apk)
+        result = validate_android_apk(args.apk, require_declared_present=True)
     except (OSError, AndroidApkValidationError) as error:
         print(f"ANDROID APK CHECK FAILED: {error}", file=sys.stderr)
         return 1

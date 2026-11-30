@@ -4,6 +4,13 @@
   "skill_format": "Leo declarative workflow v1; Agent Skills-compatible concepts",
   "storage": "app_private_local_json",
   "offline": true,
+  "network_policy": {
+    "allowed": "explicit_user_initiated_import_only",
+    "sources": ["https_url", "github_pinned_commit"],
+    "import_content_is_untrusted": true,
+    "imports_start_inactive": true,
+    "scripts_and_executables_never_imported": true
+  },
   "lifecycle": [
     "proposed",
     "testing",

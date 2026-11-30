@@ -24,13 +24,13 @@ Required files: `duration_predictor.int8.onnx`, `text_encoder.int8.onnx`, `vecto
 
 ### VAD — Silero VAD ONNX
 
-Required file: `silero_vad.onnx`. The official sherpa-onnx model listing describes the standard model as approximately 629 KB and 16 kHz-only; an 8-bit alternative is also listed upstream, but Leo currently imports the standard filename. The model is separately user-imported, stored in app-private voice-pack storage and is not bundled. VAD is opt-in. The current endpointing settings use a 512-sample window, a 0.8-second minimum silence duration, a 0.25-second minimum speech duration and a 30-second maximum speech duration. A completed VAD segment requests the same existing stop-and-transcribe flow; it does not replace the captured PCM sent to ASR.
+Required file: `silero_vad.onnx`. The official sherpa-onnx model listing describes the standard model as approximately 629 KB and 16 kHz-only; an 8-bit alternative is also listed upstream, but Leo currently imports the standard filename. The model is separately user-imported, stored in app-private voice-pack storage and is not bundled today; ADR-0031 allows it as a declared bundled asset. VAD is opt-in. The current endpointing settings use a 512-sample window, a 0.8-second minimum silence duration, a 0.25-second minimum speech duration and a 30-second maximum speech duration. A completed VAD segment requests the same existing stop-and-transcribe flow; it does not replace the captured PCM sent to ASR.
 
 ## Data and network boundaries
 
 - Audio capture and model inference are local; no audio is uploaded by this implementation.
 - Imported model files live under the app's private application-support folder.
-- Model weights are not bundled or silently downloaded. The user opens upstream download/documentation pages via the existing external-link permission/approval flow and imports extracted files through the system picker. Qwen ASR uses two picker rounds because its three ONNX files are in the model root and its tokenizer files are in the nested `tokenizer/` directory.
+- Model weights are not silently downloaded. Large packs are not bundled; small core assets may be bundled only when declared in `config/bundled_assets.json` (ADR-0031), and explicit user-approved downloads against pinned SHA-256 values are planned. The user opens upstream download/documentation pages via the existing external-link permission/approval flow and imports extracted files through the system picker. Qwen ASR uses two picker rounds because its three ONNX files are in the model root and its tokenizer files are in the nested `tokenizer/` directory.
 - Import checks filenames, sizes, non-empty files, aggregate size and complete pack structure, while hashing each streamed file into `.leo-voice-pack.json`. A manual SHA-256 audit re-reads the installed pack and marks mismatched files as failed. This is a local SHA-256 integrity baseline only: it detects changes relative to bytes already imported into Leo; it does not authenticate the publisher, validate a publisher signature, or compare against official upstream checksums. Users must use upstream sources. Legacy packs without a manifest remain usable as unverified until the user creates a local baseline.
 - ASR text is inserted into the chat composer. It is not sent automatically.
 - TTS strips code blocks and mathematical delimiters to avoid reading raw markup. It is capped at 3,000 input characters.
@@ -87,3 +87,8 @@ The manifest is stored with the model pack and is not a signed provenance statem
 - ASR/TTS remain explicitly CPU-provider workloads in this milestone. No GPU provider is selected or inferred as available.
 - Runtime RSS displayed in the model library is process-wide. It must not be interpreted as the ASR/TTS model's own allocation or as free physical RAM.
 - If the resource-state query is unavailable, voice capture is not silently blocked; the user-facing ASR loader still reports model-load or inference failures. Real-device low-memory behavior remains a validation requirement.
+
+
+## Bundled Arabic ASR (planned, ADR-0031)
+
+Moonshine Base (Arabic) is selected as the small ASR model shipped inside the installer, declared in `config/bundled_assets.json` and fetched and hash-verified at build time. It is not wired into `LeoVoiceService` yet, so the current runtime still uses the user-imported Qwen3-ASR pack. Planned behavior: copy the declared files to app-private storage in the background on first launch, verify them against the pinned SHA-256, then load them with the sherpa-onnx Moonshine configuration (encoder, merged decoder, tokens). Quality on Arabic and Sudanese dialect is unmeasured and must be evaluated with `scripts/voice_eval.py` before any accuracy claim. The Moonshine Community License requires a notice file and a visible "Powered by Moonshine AI" attribution.
