@@ -37,7 +37,7 @@ void main() {
     expect(find.byType(LeoSplashScreen), findsOneWidget);
     expect(find.byType(ChatPage), findsNothing);
 
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 6000));
     await _pumpUi(tester);
 
     expect(find.byType(LeoSplashScreen), findsNothing);

@@ -592,8 +592,14 @@ class _RibbonPainter extends CustomPainter {
     }
     final geo = _RibbonGeometry.instance;
     final last = geo.points.length - 1;
-    final i0 = math.max(0, math.min(last, (tail / _RibbonGeometry.step).ceil()));
-    final i1 = math.max(0, math.min(last, (head / _RibbonGeometry.step).floor()));
+    final i0 = math.max(
+      0,
+      math.min(last, (tail / _RibbonGeometry.step).ceil()),
+    );
+    final i1 = math.max(
+      0,
+      math.min(last, (head / _RibbonGeometry.step).floor()),
+    );
     if (i1 - i0 < 2) {
       return;
     }
