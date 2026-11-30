@@ -245,6 +245,10 @@ android {
             self.assertIn(command, smoke)
         self.assertIn("unsigned-qualification", smoke)
         self.assertIn("TEMP_KEYSTORE", smoke)
+        smoke_runner = (ROOT / "scripts/run_android_emulator_smoke.sh").read_text(encoding="utf-8")
+        self.assertIn('ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"', smoke_runner)
+        self.assertIn("Expected exactly one Android APK", smoke_runner)
+        self.assertIn('"${ROOT_DIR}/scripts/smoke_android_apk.sh"', smoke_runner)
 
         for workflow, upload_step in (
             ("ci.yml", "Upload Android ARM64 qualification package"),
@@ -253,9 +257,52 @@ android {
             text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
             self.assertIn("reactivecircus/android-emulator-runner@v2", text)
             self.assertIn("Clean-install and launch Android ARM64 APK on API 35 emulator", text)
+            emulator_step = text.split(
+                "      - name: Clean-install and launch Android ARM64 APK on API 35 emulator", 1
+            )[1].split(f"      - name: {upload_step}", 1)[0]
+            self.assertIn("working-directory: ${{ github.workspace }}", emulator_step)
+            self.assertIn('script: bash "$GITHUB_WORKSPACE/scripts/run_android_emulator_smoke.sh"', emulator_step)
+            self.assertNotIn('find dist/android', emulator_step)
             self.assertLess(
                 text.index("Clean-install and launch Android ARM64 APK on API 35 emulator"),
                 text.index(upload_step),
+            )
+
+    def test_android_emulator_smoke_resolves_apk_from_workspace_not_caller_directory(self):
+        helper_source = (ROOT / "scripts/run_android_emulator_smoke.sh").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            temp_root = Path(temporary)
+            project = temp_root / "project"
+            caller = temp_root / "unrelated-working-directory"
+            scripts = project / "scripts"
+            apk_dir = project / "dist/android"
+            scripts.mkdir(parents=True)
+            apk_dir.mkdir(parents=True)
+            caller.mkdir()
+
+            helper = scripts / "run_android_emulator_smoke.sh"
+            helper.write_text(helper_source, encoding="utf-8")
+            expected_apk = apk_dir / "Leo-Android-arm64.apk"
+            expected_apk.write_bytes(b"test-apk")
+            smoke_recorder = scripts / "smoke_android_apk.sh"
+            smoke_recorder.write_text(
+                '#!/usr/bin/env bash\nprintf "%s" "$1" > "$(dirname "${BASH_SOURCE[0]}")/received-apk.txt"\n',
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                ["bash", str(helper)],
+                cwd=caller,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(str(expected_apk.resolve()), result.stdout)
+            self.assertEqual(
+                (scripts / "received-apk.txt").read_text(encoding="utf-8"),
+                str(expected_apk.resolve()),
             )
 
     def test_windows_release_zip_is_reopened_and_integrity_checked_before_upload(self):
